@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habla y Escribe</title>
+<meta name="theme-color" content="#2b59c3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f7ff,#0f1629);--card:light-dark(#ffffff,#18223d);--ink:light-dark(#16203a,#eef2ff);
+--soft:light-dark(#5b6788,#a8b3d6);--line:light-dark(#dbe3f7,#2a3760);
+--blue:#2b59c3;--orange:#ff7a3d;--green:#1fa67a;--red:#e2445c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Nunito",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.logo{width:48px;height:48px;border-radius:14px;background:var(--blue);display:grid;place-items:center;flex:none}
+h1{font-size:28px;line-height:1.05;margin:0;font-weight:900}
+header p{margin:2px 0 0;color:var(--soft);font-size:15px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px;margin-bottom:16px}
+.tab{font:inherit;font-weight:800;border:0;border-radius:13px;padding:14px 8px;background:transparent;color:var(--soft);cursor:pointer;min-height:52px}
+.tab[aria-selected=true]{background:var(--blue);color:#fff}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px}
+.panel[hidden]{display:none}
+label.t{display:block;font-weight:800;margin:0 0 6px}
+textarea{width:100%;min-height:170px;font:inherit;font-size:18px;padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+textarea:focus,select:focus,button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:14px}
+select{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+input[type=range]{width:100%;accent-color:var(--blue);min-height:32px}
+.small{font-size:14px;color:var(--soft)}
+.btn{font:inherit;font-weight:800;border:0;border-radius:14px;padding:12px 18px;min-height:48px;cursor:pointer;background:var(--line);color:var(--ink);display:inline-flex;align-items:center;gap:8px}
+.btn.main{background:var(--orange);color:#fff;font-size:19px;padding:14px 24px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.mic{width:150px;height:150px;border-radius:50%;border:0;background:var(--blue);color:#fff;display:grid;place-items:center;margin:6px auto 8px;cursor:pointer;box-shadow:0 10px 0 #1d3f8f}
+.mic:active{transform:translateY(4px);box-shadow:0 6px 0 #1d3f8f}
+.mic.on{background:var(--red);box-shadow:0 10px 0 #9c2236;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.05)}}
+.state{text-align:center;font-weight:800;margin-bottom:14px;min-height:26px}
+.interim{color:var(--soft);font-style:italic;min-height:24px;margin-top:8px}
+.note{margin-top:14px;padding:12px 14px;border-radius:12px;background:light-dark(#fff4ec,#2b2030);font-size:15px}
+.note[hidden]{display:none}
+.dl{margin-top:20px;padding-top:18px;border-top:2px dashed var(--line)}
+.bar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .2s}
+.bar[hidden],#player[hidden],#dlRow[hidden]{display:none}
+#player{width:100%;margin-top:12px}
+a.btn{text-decoration:none}
+.up{padding:14px;border-radius:16px;background:var(--bg);border:2px dashed var(--line);margin-bottom:6px}
+#apiKey{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.key[hidden]{display:none}
+.tips{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--bg);font-size:15px}
+.tips summary{font-weight:800;cursor:pointer;min-height:32px}
+.tips ul{margin:8px 0 0;padding-left:20px}
+input[type=file]{font:inherit;font-size:15px;width:100%;min-height:44px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:800;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 9v6M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></div>
+    <div><h1>Habla y Escribe</h1><p>Convierte tu texto en voz y tu voz en texto</p></div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-tts" aria-selected="true">🔊 Texto a voz</button>
+    <button class="tab" role="tab" id="tab-stt" aria-selected="false">🎤 Voz a texto</button>
+  </div>
+
+  <!-- TEXTO A VOZ -->
+  <section class="panel" id="p-tts">
+    <label class="t" for="ttsText">Escribe o pega tu texto</label>
+    <textarea id="ttsText" placeholder="Hola, este es mi texto…">Hola, soy tu nueva app. Escribe aquí lo que quieras y yo lo leo en voz alta.</textarea>
+    <div class="row">
+      <button class="btn main" id="play">▶ Escuchar</button>
+      <button class="btn" id="pause" disabled>⏸ Pausa</button>
+      <button class="btn" id="stop" disabled>⏹ Detener</button>
+      <span class="small" id="count"></span>
+    </div>
+    <div class="grid">
+      <div><label class="t" for="voice">Voz</label><select id="voice"></select></div>
+      <div><label class="t" for="rate">Velocidad: <span id="rateV">1.0</span>x</label><input type="range" id="rate" min="0.5" max="2" step="0.1" value="1"></div>
+      <div><label class="t" for="pitch">Tono: <span id="pitchV">1.0</span></label><input type="range" id="pitch" min="0.5" max="2" step="0.1" value="1"></div>
+    </div>
+    <div class="dl">
+      <label class="t" for="dlVoice">⬇ Descargar como audio</label>
+      <div class="grid" style="margin-top:0">
+        <select id="dlVoice">
+          <optgroup label="Gratis y SIN LÍMITE (corren en tu PC)">
+          <option value="es_MX-claude-high">Voz latina (México) · alta calidad</option>
+          <option value="es_MX-ald-medium">Voz latina (México) · masculina</option>
+          <option value="es_ES-davefx-medium">Voz España · masculina</option>
+          <option value="es_ES-sharvard-medium">Voz España · alterna</option>
+          </optgroup>
+          <optgroup label="Con cuenta de ElevenLabs (límite según tu plan)">
+          <option value="eleven:EK54is7sa3aPFLD9BwCC">Francisco · latino, muy natural (MP3)</option>
+          </optgroup>
+        </select>
+        <button class="btn main" id="dlBtn">⬇ Crear y descargar audio</button>
+      </div>
+      <div class="key" id="keyBox">
+        <label class="t" for="apiKey" style="margin-top:12px">Tu clave de ElevenLabs (solo se guarda en este navegador)</label>
+        <input type="password" id="apiKey" placeholder="sk_..." autocomplete="off">
+        <div class="small">Sácala en elevenlabs.io → tu perfil → API Keys.</div>
+      </div>
+      <div style="margin-top:12px"><label class="t" for="paraPause">Pausa entre párrafos: <span id="paraPauseV">0.8</span> s</label>
+        <input type="range" id="paraPause" min="0.3" max="2" step="0.1" value="0.8"></div>
+      <details class="tips"><summary>🎙 Cómo escribir para que suene a narración de manhwa</summary>
+        <ul>
+          <li><b>Separa en párrafos</b> (deja una línea en blanco): cada párrafo lleva una pausa de narrador.</li>
+          <li><b>Frases cortas en momentos de tensión</b>: "La puerta se abrió. Nadie entró. Solo el viento."</li>
+          <li><b>Puntos suspensivos</b> para el suspenso: "Y entonces… lo vio."</li>
+          <li><b>Comas</b> donde quieras una pausa breve para respirar.</li>
+          <li><b>¡Exclamaciones!</b> y <b>¿preguntas?</b> cambian la entonación: úsalas en gritos y diálogos.</li>
+          <li>Para diálogos usa una raya al inicio de línea: "— ¡No te rindas, Kael!"</li>
+          <li>Escribe los números en letras ("tres sombras", no "3 sombras").</li>
+        </ul></details>
+      <div class="bar" id="bar" hidden><i id="barFill"></i></div>
+      <div class="small" id="dlState">La primera vez baja la voz (unos 60 MB) y luego queda guardada en tu navegador.</div>
+      <audio id="player" controls hidden></audio>
+      <div class="row" id="dlRow" hidden><a class="btn" id="dlLink" download="mi-audio.wav">💾 Descargar otra vez</a></div>
+    </div>
+    <p class="note" id="ttsNote" hidden></p>
+  </section>
+
+  <!-- VOZ A TEXTO -->
+  <section class="panel" id="p-stt" hidden>
+    <button class="mic" id="mic" aria-label="Empezar a escuchar">
+      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
+    </button>
+    <div class="state" id="state">Toca el micrófono y habla</div>
+    <div class="grid" style="margin-top:0;margin-bottom:14px">
+      <div><label class="t" for="lang">Idioma</label>
+        <select id="lang">
+          <option value="es-PE">Español (Perú)</option><option value="es-MX">Español (México)</option>
+          <option value="es-ES">Español (España)</option><option value="es-US">Español (EE. UU.)</option>
+          <option value="en-US">Inglés (EE. UU.)</option><option value="pt-BR">Portugués (Brasil)</option>
+        </select></div>
+    </div>
+    <div class="up">
+      <label class="t" for="file">📁 ¿Ya tienes un audio grabado? Súbelo</label>
+      <div class="grid" style="margin-top:0">
+        <input type="file" id="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.opus,.webm,.mp4">
+        <select id="model">
+          <option value="Xenova/whisper-base">Rápido (baja unos 80 MB)</option>
+          <option value="Xenova/whisper-small">Más exacto (baja unos 250 MB, más lento)</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="btn main" id="trBtn">📝 Pasar audio a texto</button></div>
+      <div class="bar" id="bar2" hidden><i id="barFill2"></i></div>
+      <div class="small" id="trState">Funciona con audios de WhatsApp, MP3, WAV, M4A… El audio no sale de tu equipo.</div>
+    </div>
+    <label class="t" for="sttText" style="margin-top:16px">Tu texto</label>
+    <textarea id="sttText" placeholder="Aquí aparecerá lo que digas…"></textarea>
+    <div class="interim" id="interim"></div>
+    <div class="row">
+      <button class="btn main" id="copy">📋 Copiar</button>
+      <button class="btn" id="save">💾 Guardar .txt</button>
+      <button class="btn" id="toVoice">🔊 Escucharlo</button>
+      <button class="btn" id="clear">🗑 Borrar</button>
+    </div>
+    <p class="note" id="sttNote" hidden></p>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1800)};
+
+/* Pestañas */
+const show=which=>{
+  const tts=which==='tts';
+  $('tab-tts').setAttribute('aria-selected',tts);$('tab-stt').setAttribute('aria-selected',!tts);
+  $('p-tts').hidden=!tts;$('p-stt').hidden=tts;store.set('hye-tab',which);
+};
+$('tab-tts').onclick=()=>show('tts');$('tab-stt').onclick=()=>show('stt');
+show(store.get('hye-tab','tts'));
+
+/* ---------- TEXTO A VOZ ---------- */
+const synth=window.speechSynthesis;
+const ttsText=$('ttsText');
+ttsText.value=store.get('hye-tts',ttsText.value);
+const updCount=()=>{const w=ttsText.value.trim().split(/\s+/).filter(Boolean).length;$('count').textContent=w+' palabras'};
+ttsText.addEventListener('input',()=>{store.set('hye-tts',ttsText.value);updCount()});updCount();
+
+let voices=[];
+const loadVoices=()=>{
+  if(!synth)return;
+  voices=synth.getVoices().sort((a,b)=>(b.lang.startsWith('es')-a.lang.startsWith('es'))||a.lang.localeCompare(b.lang));
+  const saved=store.get('hye-voice','');
+  $('voice').innerHTML='';
+  voices.forEach((v,i)=>{const o=document.createElement('option');o.value=i;o.textContent=v.name+' ('+v.lang+')';if(v.name===saved)o.selected=true;$('voice').appendChild(o)});
+  if(!saved){const i=voices.findIndex(v=>v.lang.startsWith('es'));if(i>=0)$('voice').value=i}
+};
+if(synth){loadVoices();synth.onvoiceschanged=loadVoices}
+else{$('ttsNote').hidden=false;$('ttsNote').textContent='Tu navegador no puede leer texto en voz alta. Prueba con Google Chrome o Edge.';$('play').disabled=true}
+$('voice').onchange=()=>store.set('hye-voice',voices[$('voice').value]?.name||'');
+
+['rate','pitch'].forEach(k=>{const el=$(k);el.value=store.get('hye-'+k,'1');$(k+'V').textContent=(+el.value).toFixed(1);
+  el.oninput=()=>{$(k+'V').textContent=(+el.value).toFixed(1);store.set('hye-'+k,el.value)}});
+
+const setBtns=speaking=>{$('pause').disabled=!speaking;$('stop').disabled=!speaking;$('play').disabled=false};
+const speak=text=>{
+  if(!synth||!text.trim()){toast('No hay texto para leer');return}
+  synth.cancel();
+  // Partimos en frases para que Chrome no corte textos largos
+  const parts=text.match(/[¡¿]*[^.!?¡¿\n]+[.!?\n]*/g)||[text];
+  parts.forEach((p,i)=>{
+    const u=new SpeechSynthesisUtterance(p.trim());
+    const v=voices[$('voice').value];if(v){u.voice=v;u.lang=v.lang}else u.lang='es-ES';
+    u.rate=+$('rate').value;u.pitch=+$('pitch').value;
+    if(i===parts.length-1)u.onend=()=>{setBtns(false);$('pause').textContent='⏸ Pausa'};
+    synth.speak(u);
+  });
+  setBtns(true);
+};
+$('play').onclick=()=>speak(ttsText.value);
+$('pause').onclick=()=>{if(synth.paused){synth.resume();$('pause').textContent='⏸ Pausa'}else{synth.pause();$('pause').textContent='▶ Seguir'}};
+$('stop').onclick=()=>{synth.cancel();setBtns(false);$('pause').textContent='⏸ Pausa'};
+
+/* ---------- DESCARGAR AUDIO (voz Piper que corre en el navegador) ---------- */
+$('dlVoice').value=store.get('hye-dlvoice','es_MX-claude-high');
+const isEleven=()=>$('dlVoice').value.startsWith('eleven:');
+const updKey=()=>{$('keyBox').hidden=!isEleven();
+  $('dlState').textContent=isEleven()?'Cada audio gasta caracteres de tu cuenta de ElevenLabs.':'La primera vez baja la voz (unos 60 MB) y luego queda guardada en tu navegador.'};
+$('dlVoice').onchange=()=>{store.set('hye-dlvoice',$('dlVoice').value);updKey()};updKey();
+$('paraPause').value=store.get('hye-ppause','0.8');$('paraPauseV').textContent=(+$('paraPause').value).toFixed(1);
+$('paraPause').oninput=()=>{$('paraPauseV').textContent=(+$('paraPause').value).toFixed(1);store.set('hye-ppause',$('paraPause').value)};
+$('apiKey').value=store.get('hye-elkey','');
+$('apiKey').oninput=()=>store.set('hye-elkey',$('apiKey').value.trim());
+let ttsLib=null,lastUrl=null;
+const parseWav=buf=>{
+  const v=new DataView(buf);let p=12,fmt=null,data=null;
+  while(p+8<=buf.byteLength){
+    const id=String.fromCharCode(v.getUint8(p),v.getUint8(p+1),v.getUint8(p+2),v.getUint8(p+3));
+    let size=v.getUint32(p+4,true);
+    if(id==='fmt ')fmt={ch:v.getUint16(p+10,true),rate:v.getUint32(p+12,true),block:v.getUint16(p+20,true),bits:v.getUint16(p+22,true)};
+    if(id==='data'){if(!size||p+8+size>buf.byteLength)size=buf.byteLength-p-8;data=new Uint8Array(buf,p+8,size);break}
+    p+=8+size+(size%2);
+  }
+  if(!fmt||!data)throw new Error('audio WAV no válido');
+  return{fmt,data};
+};
+const buildWav=(f,parts)=>{
+  const len=parts.reduce((a,b)=>a+b.length,0);
+  const h=new DataView(new ArrayBuffer(44));
+  const w=(o,s)=>{for(let i=0;i<4;i++)h.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');h.setUint32(4,36+len,true);w(8,'WAVE');w(12,'fmt ');h.setUint32(16,16,true);
+  h.setUint16(20,1,true);h.setUint16(22,f.ch,true);h.setUint32(24,f.rate,true);
+  h.setUint32(28,f.rate*f.block,true);h.setUint16(32,f.block,true);h.setUint16(34,f.bits,true);
+  w(36,'data');h.setUint32(40,len,true);
+  return new Blob([h.buffer,...parts],{type:'audio/wav'});
+};
+// Modo narración: cada párrafo se separa con una pausa larga (como un narrador que respira)
+const chunkNarr=(t,max)=>{
+  const paras=t.replace(/\r/g,'').split(/\n\s*\n|\n(?=[—–-]\s)/).map(p=>p.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean);
+  const out=[];
+  paras.forEach((p,pi)=>{const cs=splitText(p,max);cs.forEach((c,ci)=>out.push({t:c,pause:ci<cs.length-1?0.3:(pi<paras.length-1?+$('paraPause').value:0)}))});
+  return out;
+};
+// Convierte el audio a MP3 (128 kbps) para subirlo directo a tus videos
+const loadLame=()=>window.lamejs?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';s.onload=ok;s.onerror=()=>ko(new Error('no cargó el conversor MP3'));document.head.appendChild(s)});
+const toMp3=async(f,parts)=>{
+  await loadLame();
+  if(f.bits!==16)throw new Error('formato no soportado');
+  const enc=new lamejs.Mp3Encoder(f.ch,f.rate,128),out=[];
+  for(const p of parts){
+    const s=new Int16Array(p.buffer.slice(p.byteOffset,p.byteOffset+p.length-(p.length%2)));
+    for(let i=0;i<s.length;i+=1152*f.ch*8){
+      const block=s.subarray(i,i+1152*f.ch*8);
+      let b;
+      if(f.ch===2){const L=new Int16Array(block.length/2),R=new Int16Array(block.length/2);
+        for(let j=0;j<L.length;j++){L[j]=block[2*j];R[j]=block[2*j+1]}b=enc.encodeBuffer(L,R)}
+      else b=enc.encodeBuffer(block);
+      if(b.length)out.push(new Uint8Array(b));
+    }
+    await new Promise(r=>setTimeout(r,0));
+  }
+  const e=enc.flush();if(e.length)out.push(new Uint8Array(e));
+  return new Blob(out,{type:'audio/mpeg'});
+};
+const splitText=(t,max)=>{
+  const out=[];let cur='';
+  const sentences=t.replace(/\r/g,'').match(/[¡¿]*[^.!?¡¿\n]+[.!?…]*["»”)]*\s*|\n+/g)||[t];
+  for(let s of sentences){
+    while(s.length>max){const cut=s.lastIndexOf(' ',max)>0?s.lastIndexOf(' ',max):max;
+      if(cur.trim()){out.push(cur.trim());cur=''}out.push(s.slice(0,cut).trim());s=s.slice(cut)}
+    if((cur+s).length>max&&cur.trim()){out.push(cur.trim());cur=''}
+    cur+=s;
+  }
+  if(cur.trim())out.push(cur.trim());
+  return out;
+};
+const showAudio=(blob,ext)=>{
+  if(lastUrl)URL.revokeObjectURL(lastUrl);
+  lastUrl=URL.createObjectURL(blob);
+  const name='audio-'+new Date().toLocaleDateString('es-PE').replace(/\//g,'-')+'.'+ext;
+  const pl=$('player');pl.src=lastUrl;pl.hidden=false;
+  const link=$('dlLink');link.href=lastUrl;link.download=name;$('dlRow').hidden=false;
+  link.click();
+  $('dlState').textContent='¡Listo! Tu audio se descargó como '+name;
+};
+$('dlBtn').onclick=async()=>{
+  const text=ttsText.value.trim();
+  if(!text){toast('No hay texto');return}
+  const btn=$('dlBtn'),st=$('dlState'),bar=$('bar'),fill=$('barFill');
+  if(isEleven()){
+    const key=$('apiKey').value.trim();
+    if(!key){toast('Pega tu clave de ElevenLabs');$('apiKey').focus();return}
+    btn.disabled=true;bar.hidden=false;fill.style.width='2%';
+    try{
+      const vid=$('dlVoice').value.split(':')[1];
+      // Sin límite: el texto se parte en bloques de ~2000 caracteres (sin cortar frases)
+      // y cada bloque se genera sabiendo qué va antes y después, para que la voz suene continua.
+      const chunks=splitText(text,2000);
+      const parts=[];
+      for(let i=0;i<chunks.length;i++){
+        st.textContent='Creando tu audio con Francisco… parte '+(i+1)+' de '+chunks.length;
+        // Estabilidad más baja + algo de "style" = voz más expresiva, de narrador
+        const body={text:chunks[i],model_id:'eleven_multilingual_v2',
+          voice_settings:{stability:0.38,similarity_boost:0.8,style:0.35,use_speaker_boost:true}};
+        if(i>0)body.previous_text=chunks[i-1].slice(-500);
+        if(i<chunks.length-1)body.next_text=chunks[i+1].slice(0,500);
+        let r,tries=0;
+        while(true){
+          r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+vid+'?output_format=mp3_44100_128',{
+            method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json','Accept':'audio/mpeg'},
+            body:JSON.stringify(body)});
+          if(r.status===429&&tries<4){tries++;await new Promise(z=>setTimeout(z,3000*tries));continue}
+          break;
+        }
+        if(!r.ok){let m='';try{const j=await r.json();m=j.detail?.message||j.detail?.status||JSON.stringify(j.detail||j)}catch(e){}
+          if(r.status===401)m='La clave no es válida. '+m;
+          if(/voice/i.test(m)&&/not found|exist/i.test(m))m='Agrega a Francisco a "Mis voces" en la Biblioteca de voces de ElevenLabs y vuelve a intentar.';
+          if(/quota|credits/i.test(m))m='Se acabaron los caracteres de tu plan de ElevenLabs este mes. '+m;
+          throw new Error((chunks.length>1?'(parte '+(i+1)+') ':'')+(m||('error '+r.status)))}
+        parts.push(await r.blob());
+        fill.style.width=Math.round((i+1)*100/chunks.length)+'%';
+      }
+      showAudio(new Blob(parts,{type:'audio/mpeg'}),'mp3');
+    }catch(err){st.textContent='No se pudo crear el audio: '+(err.message||err)}
+    finally{btn.disabled=false;setTimeout(()=>bar.hidden=true,800)}
+    return;
+  }
+  btn.disabled=true;bar.hidden=false;fill.style.width='3%';
+  try{
+    st.textContent='Cargando el motor de voz…';
+    ttsLib=ttsLib||await import('https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web/+esm');
+    const voiceId=$('dlVoice').value;
+    st.textContent='Preparando la voz…';
+    await ttsLib.download(voiceId,p=>{
+      if(p.total){const pc=Math.round(p.loaded*100/p.total);fill.style.width=pc+'%';
+        st.textContent='Bajando la voz: '+(p.loaded/1048576).toFixed(1)+' de '+(p.total/1048576).toFixed(1)+' MB'}
+    });
+    // Sin límite: partimos en bloques por frases, generamos cada uno y los unimos en un solo WAV
+    const chunks=chunkNarr(text,600);
+    const pcm=[];let fmt=null;
+    for(let i=0;i<chunks.length;i++){
+      st.textContent='Creando tu audio… parte '+(i+1)+' de '+chunks.length;
+      fill.style.width=Math.round(i*100/chunks.length)+'%';
+      const w=await ttsLib.predict({text:chunks[i].t,voiceId});
+      const d=parseWav(await w.arrayBuffer());
+      fmt=fmt||d.fmt;pcm.push(d.data);
+      if(chunks[i].pause)pcm.push(new Uint8Array(Math.round(fmt.rate*chunks[i].pause)*fmt.block));
+    }
+    fill.style.width='100%';
+    st.textContent='Convirtiendo a MP3…';
+    let out,ext='mp3';
+    try{out=await toMp3(fmt,pcm)}catch(e){console.error(e);out=buildWav(fmt,pcm);ext='wav'}
+    showAudio(out,ext);
+  }catch(err){
+    console.error(err);
+    st.textContent='No se pudo crear el audio. Revisa tu internet y usa Chrome o Edge. ('+(err&&err.message||err)+')';
+  }finally{btn.disabled=false;setTimeout(()=>bar.hidden=true,800)}
+};
+
+/* ---------- VOZ A TEXTO ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const sttText=$('sttText');
+sttText.value=store.get('hye-stt','');
+sttText.addEventListener('input',()=>store.set('hye-stt',sttText.value));
+$('lang').value=store.get('hye-lang','es-PE');
+$('lang').onchange=()=>{store.set('hye-lang',$('lang').value);if(listening){rec.stop()}};
+
+let rec=null,listening=false,wantOn=false;
+const note=m=>{$('sttNote').hidden=false;$('sttNote').textContent=m};
+if(!SR){note('Tu navegador no puede convertir voz a texto. Usa Google Chrome (en PC o Android) o Safari en iPhone.');$('mic').disabled=true}
+else{
+  rec=new SR();rec.continuous=true;rec.interimResults=true;
+  rec.onstart=()=>{listening=true;$('mic').classList.add('on');$('state').textContent='Te escucho… toca otra vez para parar'};
+  rec.onresult=e=>{
+    let fin='',tmp='';
+    for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else tmp+=r[0].transcript}
+    if(fin){let t=fin.trim();t=t.charAt(0).toUpperCase()+t.slice(1);
+      sttText.value=(sttText.value.trim()?sttText.value.trim()+' ':'')+t+(/[.!?]$/.test(t)?'':'.');
+      store.set('hye-stt',sttText.value);sttText.scrollTop=sttText.scrollHeight}
+    $('interim').textContent=tmp;
+  };
+  rec.onerror=e=>{
+    const msg={'not-allowed':'Debes permitir el uso del micrófono (candado junto a la dirección web).','no-speech':'No escuché nada. Intenta hablar más cerca del micrófono.','network':'Se necesita internet para convertir la voz a texto.','audio-capture':'No se encontró un micrófono.'}[e.error];
+    if(msg)note(msg);if(e.error==='not-allowed'||e.error==='audio-capture')wantOn=false;
+  };
+  rec.onend=()=>{listening=false;$('interim').textContent='';
+    if(wantOn){rec.lang=$('lang').value;try{rec.start();return}catch(err){}}
+    $('mic').classList.remove('on');$('state').textContent='Toca el micrófono y habla'};
+  $('mic').onclick=()=>{
+    if(wantOn){wantOn=false;rec.stop();return}
+    $('sttNote').hidden=true;wantOn=true;rec.lang=$('lang').value;
+    try{rec.start()}catch(err){}
+  };
+}
+/* Subir audio grabado -> texto (Whisper corriendo en el navegador) */
+$('model').value=store.get('hye-model','Xenova/whisper-base');
+$('model').onchange=()=>store.set('hye-model',$('model').value);
+let tfLib=null;const asrCache={};
+$('trBtn').onclick=async()=>{
+  const f=$('file').files[0];
+  if(!f){toast('Primero elige un audio');return}
+  const btn=$('trBtn'),st=$('trState'),bar=$('bar2'),fill=$('barFill2');
+  btn.disabled=true;bar.hidden=false;fill.style.width='3%';
+  try{
+    st.textContent='Cargando el motor…';
+    tfLib=tfLib||await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3/+esm');
+    const m=$('model').value;
+    if(!asrCache[m]){
+      const files={};
+      asrCache[m]=await tfLib.pipeline('automatic-speech-recognition',m,{progress_callback:p=>{
+        if(p.status==='progress'&&p.total){files[p.file]=[p.loaded,p.total];
+          let l=0,t=0;for(const k in files){l+=files[k][0];t+=files[k][1]}
+          fill.style.width=Math.round(l*100/t)+'%';
+          st.textContent='Bajando el modelo: '+(l/1048576).toFixed(0)+' de '+(t/1048576).toFixed(0)+' MB (solo la primera vez)'}
+      }});
+    }
+    fill.style.width='100%';
+    st.textContent='Escuchando tu audio y escribiendo… esto puede tardar unos minutos si el audio es largo.';
+    const url=URL.createObjectURL(f);
+    const lang=$('lang').value.split('-')[0];
+    const out=await asrCache[m](url,{language:{es:'spanish',en:'english',pt:'portuguese'}[lang]||'spanish',task:'transcribe',chunk_length_s:30,stride_length_s:5});
+    URL.revokeObjectURL(url);
+    const t=(out.text||'').trim();
+    if(!t){st.textContent='No encontré palabras en ese audio.';return}
+    sttText.value=(sttText.value.trim()?sttText.value.trim()+'\n\n':'')+t;
+    store.set('hye-stt',sttText.value);
+    st.textContent='¡Listo! El texto está abajo. Puedes copiarlo o guardarlo.';
+  }catch(err){
+    console.error(err);
+    st.textContent='No se pudo convertir el audio. Revisa tu internet y usa Chrome o Edge. ('+(err&&err.message||err)+')';
+  }finally{btn.disabled=false;setTimeout(()=>bar.hidden=true,800)}
+};
+
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(sttText.value);toast('Texto copiado')}catch(e){sttText.select();toast('Selecciónalo y copia con Ctrl+C')}};
+$('save').onclick=()=>{
+  if(!sttText.value.trim()){toast('No hay texto');return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([sttText.value],{type:'text/plain'}));
+  a.download='mi-texto.txt';document.body.appendChild(a);a.click();a.remove();
+};
+$('toVoice').onclick=()=>{if(!sttText.value.trim()){toast('No hay texto');return}ttsText.value=sttText.value;store.set('hye-tts',ttsText.value);updCount();show('tts');speak(ttsText.value)};
+$('clear').onclick=()=>{sttText.value='';store.set('hye-stt','');toast('Texto borrado')};
+}
+</script>
+</body>
+</html>
