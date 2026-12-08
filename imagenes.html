@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viñetas Manhwa</title>
+<meta name="theme-color" content="#1b1430">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f3ff,#120e22);--card:light-dark(#fff,#1d1733);--ink:light-dark(#191230,#efeaff);--soft:light-dark(#625a80,#aaa2c8);--line:light-dark(#e0daf5,#2f2750);--acc:#ff5a3d;--vio:#6b4bd8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito",system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 50px}
+h1{font-size:28px;margin:0;font-weight:900;line-height:1.1}
+header p{margin:4px 0 18px;color:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+label.t{display:block;font-weight:800;margin:0 0 6px}
+.small{font-size:14px;color:var(--soft)}
+textarea,input,select{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:120px;resize:vertical}
+#scenes{min-height:200px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.btn{font:inherit;font-weight:800;border:0;border-radius:12px;padding:12px 18px;min-height:46px;cursor:pointer;background:var(--line);color:var(--ink)}
+.btn.main{background:var(--acc);color:#fff;font-size:18px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;width:0;background:var(--vio);transition:width .3s}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.it{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.it .ph{aspect-ratio:16/9;background:var(--line);display:grid;place-items:center;color:var(--soft);font-weight:800}
+.it img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.it .cap{padding:8px 10px;font-size:13px;display:flex;gap:8px;align-items:center}
+.it .cap span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it button{font:inherit;font-size:13px;font-weight:800;border:0;border-radius:8px;padding:6px 10px;cursor:pointer;background:var(--line);color:var(--ink)}
+details summary{font-weight:800;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>🎨 Viñetas Manhwa</h1><p>Escribe una escena por línea y la página genera las imágenes estilo manhwa, gratis.</p></header>
+
+<div class="card">
+  <label class="t" for="chars">1. Personajes fijos (se guardan)</label>
+  <div class="small">Una línea por personaje: <b>NOMBRE = descripción</b> (en inglés sale mucho mejor). En las escenas escribe el nombre entre llaves, por ejemplo {KAEL}, y se reemplaza por su descripción para que siempre se vea igual.</div>
+  <textarea id="chars"></textarea>
+</div>
+
+<div class="card">
+  <label class="t" for="scenes">2. Escenas (una por línea, mejor en inglés: Claude te las prepara)</label>
+  <textarea id="scenes" placeholder="{KAEL} standing in a dark forest looking at golden glowing runes on his hand"></textarea>
+  <div class="small" id="cnt"></div>
+</div>
+
+<div class="card">
+  <details><summary>⚙️ Opciones</summary>
+  <div class="grid2" style="margin-top:12px">
+    <div><label class="t" for="style">Estilo</label><textarea id="style" style="min-height:90px"></textarea></div>
+    <div><label class="t" for="size">Formato</label><select id="size"><option value="1344x768">Horizontal 16:9 (video normal)</option><option value="768x1344">Vertical 9:16 (Shorts)</option><option value="1024x1024">Cuadrado</option></select>
+      <label class="t" for="model" style="margin-top:10px">Modelo</label><select id="model"><option value="flux">flux (mejor calidad)</option><option value="turbo">turbo (más rápido)</option></select></div>
+    <div><label class="t" for="seed">Semilla (mismo número = mismo estilo)</label><input id="seed" type="number" value="2026">
+      <label class="t" for="key" style="margin-top:10px">Clave de Pollinations (opcional)</label><input id="key" type="password" placeholder="Sin clave: 1 imagen cada 45 s"></div>
+  </div>
+  <div class="small" style="margin-top:8px">Sin clave es gratis pero va lento (una imagen cada 45 segundos) y en menor resolución. Con una cuenta gratis en <b>enter.pollinations.ai</b> va más rápido y sin marca.</div>
+  </details>
+</div>
+
+<div class="card">
+  <div class="row" style="margin-top:0">
+    <button class="btn main" id="go">✨ Generar imágenes</button>
+    <button class="btn" id="stop" disabled>⏹ Parar</button>
+    <button class="btn" id="zip" disabled>⬇ Descargar todas (ZIP)</button>
+  </div>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="small" id="st">Listo para generar.</div>
+</div>
+
+<div class="gal" id="gal"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const S={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const DEF_CHARS=`KAEL = Kael, a 20-year-old young man with messy spiky reddish-brown hair, amber eyes, worn dark blue cloak, light brown leather armor, old sword
+LYRA = Lyra, a 19-year-old young woman with long platinum blonde hair, violet eyes, purple robe with gold trim, staff with a glowing blue crystal
+RAGNAR = Ragnar, a giant 2-meter tall man with a braided red beard, fur armor, two axes, kind smile
+ZERO = Zero, a slim 18-year-old young man with white hair, cold gray eyes, black hood and a mask covering his mouth, two daggers
+VALEN = Valen Cross, a tall 35-year-old man with long silver hair tied back, thin glasses, long white coat, unsettling smile
+MAGNUS = Magnus the Necromancer King, a pale 50-year-old man with long black hair with gray streaks, crown made of bone, tattered black cape, glowing green eyes
+BRANN = Brann, a muscular blond 30-year-old hunter with a scar on his cheek, silver armor`;
+const DEF_STYLE='2D anime illustration, Korean webtoon manhwa art style, flat cel shading, bold black lineart, vibrant saturated colors, cinematic lighting, not photorealistic, no text, no speech bubbles';
+$('chars').value=S.get('vm-chars',DEF_CHARS);
+$('style').value=S.get('vm-style',DEF_STYLE);
+$('scenes').value=S.get('vm-scenes','');
+['size','model','seed','key'].forEach(k=>{const v=S.get('vm-'+k,null);if(v!==null)$(k).value=v;$(k).onchange=()=>S.set('vm-'+k,$(k).value)});
+['chars','style','scenes'].forEach(k=>$(k).addEventListener('input',()=>{S.set('vm-'+k,$(k).value);if(k==='scenes')cnt()}));
+const lines=()=>$('scenes').value.split('\n').map(x=>x.trim()).filter(Boolean);
+const cnt=()=>{const n=lines().length;$('cnt').textContent=n?n+' escenas · sin clave tarda unos '+Math.ceil(n*46/60)+' min':''};cnt();
+
+const charMap=()=>{const m={};$('chars').value.split('\n').forEach(l=>{const i=l.indexOf('=');if(i>0)m[l.slice(0,i).trim().toUpperCase()]=l.slice(i+1).trim()});return m};
+const build=sc=>{const m=charMap();const t=sc.replace(/\{([^}]+)\}/g,(_,n)=>m[n.trim().toUpperCase()]||n);return $('style').value+'. Scene: '+t};
+const results=[];let running=false;
+
+const card=(i,txt)=>{const d=document.createElement('div');d.className='it';d.innerHTML='<div class="ph">Esperando…</div><div class="cap"><span></span></div>';d.querySelector('span').textContent=(i+1)+'. '+txt;$('gal').appendChild(d);return d};
+const fill=(d,i,blob)=>{
+  const url=URL.createObjectURL(blob);const img=document.createElement('img');img.src=url;img.alt='Viñeta '+(i+1);
+  d.querySelector('.ph').replaceWith(img);
+  const cap=d.querySelector('.cap');
+  const a=document.createElement('button');a.textContent='⬇';a.title='Descargar';a.onclick=()=>{const l=document.createElement('a');l.href=url;l.download=name(i);document.body.appendChild(l);l.click();l.remove()};
+  const r=document.createElement('button');r.textContent='↻';r.title='Otra versión';r.onclick=()=>redo(i,d);
+  cap.append(r,a);
+};
+const name=i=>'vineta_'+String(i+1).padStart(3,'0')+'.jpg';
+const fetchImg=async(prompt,seed)=>{
+  const [w,h]=$('size').value.split('x');const key=$('key').value.trim();
+  const q=new URLSearchParams({width:w,height:h,seed:String(seed),model:$('model').value,nologo:'true',enhance:'false'});
+  if(key)q.set('token',key);
+  const url='https://image.pollinations.ai/prompt/'+encodeURIComponent(prompt)+'?'+q;
+  for(let t=0;t<4;t++){
+    try{const r=await fetch(url,key?{headers:{Authorization:'Bearer '+key}}:{});
+      if(r.ok){const b=await r.blob();if(b.size>5000)return b}
+      if(r.status===429||r.status===402){await sleep(46000);continue}
+    }catch(e){}
+    await sleep(6000);
+  }
+  throw new Error('no respondió');
+};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const redo=async(i,d)=>{
+  const sc=lines()[i];if(!sc)return;
+  d.querySelector('img')?.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'Generando otra…'}));
+  d.querySelectorAll('.cap button').forEach(b=>b.remove());
+  try{const b=await fetchImg(build(sc),+$('seed').value+i+Math.floor(Math.random()*9000)+1);results[i]=b;fill(d,i,b)}catch(e){d.querySelector('.ph').textContent='Error, intenta otra vez'}
+};
+
+$('go').onclick=async()=>{
+  const ls=lines();if(!ls.length){alertBox('Escribe al menos una escena');return}
+  running=true;$('go').disabled=true;$('stop').disabled=false;$('zip').disabled=true;
+  $('gal').innerHTML='';results.length=0;
+  const cards=ls.map((t,i)=>card(i,t));const gap=$('key').value.trim()?3000:46000;
+  for(let i=0;i<ls.length&&running;i++){
+    const t0=Date.now();
+    $('st').textContent='Generando '+(i+1)+' de '+ls.length+'…';cards[i].querySelector('.ph').textContent='Generando…';
+    try{const b=await fetchImg(build(ls[i]),+$('seed').value+i);results[i]=b;fill(cards[i],i,b)}
+    catch(e){cards[i].querySelector('.ph').textContent='Falló: usa ↻ después';const r=document.createElement('button');r.textContent='↻';r.onclick=()=>redo(i,cards[i]);cards[i].querySelector('.cap').append(r)}
+    $('fill').style.width=Math.round((i+1)*100/ls.length)+'%';
+    $('zip').disabled=!results.some(Boolean);
+    const w=gap-(Date.now()-t0);if(w>0&&i<ls.length-1&&running)await sleep(w);
+  }
+  $('st').textContent=running?'¡Listo! '+results.filter(Boolean).length+' imágenes.':'Detenido.';
+  running=false;$('go').disabled=false;$('stop').disabled=true;
+};
+$('stop').onclick=()=>{running=false;$('st').textContent='Deteniendo después de la imagen actual…'};
+$('zip').onclick=async()=>{
+  const z=new JSZip();results.forEach((b,i)=>{if(b)z.file(name(i),b)});
+  $('st').textContent='Armando ZIP…';
+  const blob=await z.generateAsync({type:'blob'});
+  const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download='vinetas_manhwa.zip';document.body.appendChild(l);l.click();l.remove();
+  $('st').textContent='ZIP descargado.';
+};
+const alertBox=m=>{$('st').textContent=m};
+}
+</script>
+</body>
+</html>
