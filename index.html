@@ -278,9 +278,13 @@ $('recBtn').onclick=async()=>{
   const mute=ctx.createGain();mute.gain.value=0;
   const enc=new lamejs.Mp3Encoder(1,ctx.sampleRate,128);
   const s=recSess={ctx,src,proc,stream,enc,chunks:[],t0:Date.now(),started:false};
+  // Recorta los silencios largos (Edge tarda en cargar cada frase): deja como máximo ~0.6 s
+  const maxSil=Math.round(ctx.sampleRate*0.6);let silRun=maxSil;
   proc.onaudioprocess=ev=>{
     if(recSess!==s)return;
     const L=ev.inputBuffer.getChannelData(0),R=ev.inputBuffer.numberOfChannels>1?ev.inputBuffer.getChannelData(1):L;
+    let peak=0;for(let i=0;i<L.length;i++){const a=Math.abs((L[i]+R[i])/2);if(a>peak)peak=a}
+    if(peak<0.008){silRun+=L.length;if(silRun>maxSil)return}else silRun=0;
     const out=new Int16Array(L.length);
     for(let i=0;i<L.length;i++){let x=(L[i]+R[i])/2;x=x<-1?-1:x>1?1:x;out[i]=x<0?x*0x8000:x*0x7fff}
     const b=enc.encodeBuffer(out);if(b.length)s.chunks.push(new Uint8Array(b));
@@ -289,7 +293,8 @@ $('recBtn').onclick=async()=>{
   at.onended=()=>recFinish(true);
   $('recBtn').disabled=true;$('recStop').disabled=false;$('bar3').hidden=false;
   // Leemos frase por frase, con pausas de narrador entre párrafos
-  const items=chunkNarr(text,4000).flatMap(c=>{const ss=(c.t.match(/[¡¿]*[^.!?¡¿\n]+[.!?…]*["»”)]*\s*/g)||[c.t]).map(x=>({t:x.trim(),p:0}));if(ss.length)ss[ss.length-1].p=c.pause;return ss}).filter(x=>x.t);
+  // Un párrafo por vez: Edge lo lee de corrido, con entonación natural y sin cortes entre frases
+  const items=chunkNarr(text,1500).map(c=>({t:c.t,p:c.pause})).filter(x=>x.t);
   const total=items.length;let i=0;
   await new Promise(r=>setTimeout(r,600));
   const next=()=>{
@@ -297,11 +302,11 @@ $('recBtn').onclick=async()=>{
     if(i>=total){setTimeout(()=>recFinish(true),1200);return}
     const it=items[i++];
     $('barFill3').style.width=Math.round(i*100/total)+'%';
-    $('recState').textContent='Grabando… frase '+i+' de '+total+' ('+((Date.now()-s.t0)/60000).toFixed(1)+' min). No cierres esta pestaña.';
+    $('recState').textContent='Grabando… párrafo '+i+' de '+total+' ('+((Date.now()-s.t0)/60000).toFixed(1)+' min). No cierres esta pestaña.';
     const u=new SpeechSynthesisUtterance(it.t);
     const vv=voices[$('voice').value];if(vv){u.voice=vv;u.lang=vv.lang}
     u.rate=+$('rate').value;u.pitch=+$('pitch').value;
-    u.onend=()=>setTimeout(next,Math.round((it.p||0.12)*1000));
+    u.onend=()=>setTimeout(next,40);
     u.onerror=e=>{if(e.error==='interrupted'||e.error==='canceled')return;setTimeout(next,300)};
     synth.speak(u);
   };
