@@ -115,12 +115,14 @@ const name=i=>'vineta_'+String(i+1).padStart(3,'0')+'.jpg';
 const fetchImg=async(prompt,seed)=>{
   const [w,h]=$('size').value.split('x');const key=$('key').value.trim();
   const q=new URLSearchParams({width:w,height:h,seed:String(seed),model:$('model').value,nologo:'true',enhance:'false'});
-  if(key)q.set('token',key);
-  const url='https://image.pollinations.ai/prompt/'+encodeURIComponent(prompt)+'?'+q;
+  // Con clave: servidor nuevo (gen.pollinations.ai). Sin clave: el gratuito anónimo.
+  const url=key?'https://gen.pollinations.ai/image/'+encodeURIComponent(prompt)+'?'+q
+               :'https://image.pollinations.ai/prompt/'+encodeURIComponent(prompt)+'?'+q;
   for(let t=0;t<4;t++){
     try{const r=await fetch(url,key?{headers:{Authorization:'Bearer '+key}}:{});
-      if(r.ok){const b=await r.blob();if(b.size>5000)return b}
-      if(r.status===429||r.status===402){await sleep(46000);continue}
+      if(r.ok){const b=await r.blob();if(b.size>5000&&b.type.startsWith('image'))return b}
+      if(key&&(r.status===401||r.status===403)){$('st').textContent='La clave no funciona (error '+r.status+'). Revisa que la copiaste completa.';throw new Error('clave')}
+      if(r.status===429||r.status===402){$('st').textContent=key?'Sin saldo o límite alcanzado: esperando…':'Límite gratis: esperando 45 s…';await sleep(46000);continue}
     }catch(e){}
     await sleep(6000);
   }
