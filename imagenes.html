@@ -56,9 +56,11 @@ details summary{font-weight:800;cursor:pointer}
   <div class="grid2" style="margin-top:12px">
     <div><label class="t" for="style">Estilo</label><textarea id="style" style="min-height:90px"></textarea></div>
     <div><label class="t" for="size">Formato</label><select id="size"><option value="1344x768">Horizontal 16:9 (video normal)</option><option value="768x1344">Vertical 9:16 (Shorts)</option><option value="1024x1024">Cuadrado</option></select>
-      <label class="t" for="model" style="margin-top:10px">Modelo</label><select id="model"><option value="flux">flux (mejor calidad)</option><option value="turbo">turbo (más rápido)</option></select></div>
+      <label class="t" for="model" style="margin-top:10px">Modelo</label><select id="model"><option value="black-forest-labs/flux.2-flex">Manhwa con referencia (recomendado, con clave)</option><option value="microsoft/mai-image-2.7">MAI Image 2.7 (con clave)</option><option value="flux">flux básico (sin clave)</option></select></div>
     <div><label class="t" for="seed">Semilla (mismo número = mismo estilo)</label><input id="seed" type="number" value="2026">
       <label class="t" for="key" style="margin-top:10px">Clave de Pollinations (opcional)</label><input id="key" type="password" placeholder="Sin clave: 1 imagen cada 45 s"></div>
+    <div style="grid-column:1/-1"><label class="t" for="refs">Viñetas de referencia (estilo y personajes)</label><input id="refs" placeholder="enlaces separados por coma">
+      <div class="small">Con clave, la IA copia el estilo y los personajes de estas viñetas. Puedes subir más a tu GitHub y agregar su enlace.</div></div>
   </div>
   <div class="small" style="margin-top:8px">Sin clave es gratis pero va lento (una imagen cada 45 segundos) y en menor resolución. Con una cuenta gratis en <b>enter.pollinations.ai</b> va más rápido y sin marca.</div>
   </details>
@@ -89,17 +91,24 @@ ZERO = Zero, a slim 18-year-old young man with white hair, cold gray eyes, black
 VALEN = Valen Cross, a tall 35-year-old man with long silver hair tied back, thin glasses, long white coat, unsettling smile
 MAGNUS = Magnus the Necromancer King, a pale 50-year-old man with long black hair with gray streaks, crown made of bone, tattered black cape, glowing green eyes
 BRANN = Brann, a muscular blond 30-year-old hunter with a scar on his cheek, silver armor`;
-const DEF_STYLE='2D anime illustration, Korean webtoon manhwa art style, flat cel shading, bold black lineart, vibrant saturated colors, cinematic lighting, not photorealistic, no text, no speech bubbles';
+const DEF_STYLE='Korean manhwa webtoon illustration, hand-drawn look, bold clean black lineart, cel shading, rich colors, cinematic lighting, not photorealistic';
 $('chars').value=S.get('vm-chars',DEF_CHARS);
-$('style').value=S.get('vm-style',DEF_STYLE);
+$('style').value=S.get('vm2-style',DEF_STYLE);
 $('scenes').value=S.get('vm-scenes','');
-['size','model','seed','key'].forEach(k=>{const v=S.get('vm-'+k,null);if(v!==null)$(k).value=v;$(k).onchange=()=>S.set('vm-'+k,$(k).value)});
-['chars','style','scenes'].forEach(k=>$(k).addEventListener('input',()=>{S.set('vm-'+k,$(k).value);if(k==='scenes')cnt()}));
+const BASE='https://yudaime01515-max.github.io/habla-y-escribe/';
+$('refs').value=BASE+'mh2_p33.png';
+['size','model','seed','key','refs'].forEach(k=>{const v=S.get('vm2-'+k,null);if(v!==null&&v!=='')$(k).value=v;$(k).onchange=()=>S.set('vm2-'+k,$(k).value)});
+$('key').addEventListener('input',()=>S.set('vm2-key',$('key').value));
+if(!$('key').value){const old=S.get('vm-key','');if(old)$('key').value=old}
+$('chars').addEventListener('input',()=>S.set('vm-chars',$('chars').value));$('style').addEventListener('input',()=>S.set('vm2-style',$('style').value));$('scenes').addEventListener('input',()=>{S.set('vm-scenes',$('scenes').value);cnt()});
 const lines=()=>$('scenes').value.split('\n').map(x=>x.trim()).filter(Boolean);
-const cnt=()=>{const n=lines().length;$('cnt').textContent=n?n+' escenas · sin clave tarda unos '+Math.ceil(n*46/60)+' min':''};cnt();
+const cnt=()=>{const n=lines().length;$('cnt').textContent=n?n+' escenas · con clave tarda unos '+Math.ceil(n*25/60)+' min (sin clave unos '+Math.ceil(n*46/60)+' min)':''};cnt();
 
 const charMap=()=>{const m={};$('chars').value.split('\n').forEach(l=>{const i=l.indexOf('=');if(i>0)m[l.slice(0,i).trim().toUpperCase()]=l.slice(i+1).trim()});return m};
-const build=sc=>{const m=charMap();const t=sc.replace(/\{([^}]+)\}/g,(_,n)=>m[n.trim().toUpperCase()]||n);return $('style').value+'. Scene: '+t};
+const hasRef=()=>$('key').value.trim()&&$('refs').value.trim()&&$('model').value!=='flux';
+const build=sc=>{const m=charMap();const t=sc.replace(/\{([^}]+)\}/g,(_,n)=>m[n.trim().toUpperCase()]||n);
+  const end='. Full-bleed illustration filling the whole frame, no white border, no panel frame, no caption boxes, no text, no speech bubbles.';
+  return (hasRef()?'Same art style and same character designs as the reference image. ':'')+$('style').value+'. Scene: '+t+end};
 const results=[];let running=false;
 
 const card=(i,txt)=>{const d=document.createElement('div');d.className='it';d.innerHTML='<div class="ph">Esperando…</div><div class="cap"><span></span></div>';d.querySelector('span').textContent=(i+1)+'. '+txt;$('gal').appendChild(d);return d};
@@ -114,7 +123,9 @@ const fill=(d,i,blob)=>{
 const name=i=>'vineta_'+String(i+1).padStart(3,'0')+'.jpg';
 const fetchImg=async(prompt,seed)=>{
   const [w,h]=$('size').value.split('x');const key=$('key').value.trim();
-  const q=new URLSearchParams({width:w,height:h,seed:String(seed),model:$('model').value,nologo:'true',enhance:'false'});
+  const mdl=key?$('model').value:'flux';
+  const q=new URLSearchParams({width:w,height:h,seed:String(seed),model:mdl,nologo:'true',enhance:'false'});
+  if(hasRef())q.set('image',$('refs').value.split(',').map(x=>x.trim()).filter(Boolean).join(','));
   // Con clave: servidor nuevo (gen.pollinations.ai). Sin clave: el gratuito anónimo.
   const url=key?'https://gen.pollinations.ai/image/'+encodeURIComponent(prompt)+'?'+q
                :'https://image.pollinations.ai/prompt/'+encodeURIComponent(prompt)+'?'+q;
