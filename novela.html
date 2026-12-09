@@ -59,6 +59,7 @@ code{background:var(--bg);padding:1px 6px;border-radius:6px}
 <li>Una línea por diálogo, con el nombre y dos puntos: <code>ROCOTO: ¡A mí nadie me rellena!</code></li>
 <li>Las líneas sin nombre las lee el <b>NARRADOR</b>.</li>
 <li>Lo que está entre paréntesis no se lee: <code>(llora la Cebolla)</code></li>
+<li><b>Emociones</b> entre corchetes: <code>ROCOTO [grita]: ¡Fuera de aquí!</code> · se puede usar: grita, enojado, llora, triste, susurra, feliz, emocionado, sorpresa, miedo, dramático, rápido, lento, burla, coqueta.</li>
 </ul>
 <textarea id="script"></textarea>
 <div class="row"><button class="btn alt" id="detect">🔎 Buscar personajes</button><span class="small" id="detInfo"></span></div>
@@ -97,17 +98,25 @@ code{background:var(--bg);padding:1px 6px;border-radius:6px}
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const synth=window.speechSynthesis;
-const EJEMPLO=`En las redes, todos hablan del plátano infiel y la fresa traicionada... pero nadie habla de ella.
+const EJEMPLO=`[dramático] En las redes, todos hablan del plátano infiel y la fresa traicionada... pero nadie habla de ella.
 (Aparece la Papa Amarilla, triste, en su canasta.)
-PAPA: Tres mil hermanas tengo... y ni una sale en TikTok.
-FRESA: Disculpa, ¿aquí graban la novela de la infidelidad?
-ROCOTO: ¡Aquí la única infidelidad es cuando la señora compra papa blanca en vez de amarilla!
-AJÍ LIMO: Pequeño pero picante, compadre. ¡Ni el Rocoto pica como yo!
-CAMOTE: Papita... vine a decirte algo importante.
-PAPA: ¿Me amas?
-CAMOTE: No... te vamos a hacer causa limeña.
-CEBOLLA: No fui yo, juro que esta vez no fui yo.
-¿Terminará la Papa en la causa? No te pierdas el próximo capítulo de... Novelas del Mercado.`;
+PAPA [triste]: Tres mil hermanas tengo, y ni una sale en TikTok.
+(Entran el Plátano y la Fresa con lentes oscuros.)
+FRESA [coqueta]: Disculpa, ¿aquí graban la novela de la infidelidad?
+ROCOTO [grita]: ¡Aquí la única infidelidad es cuando la señora compra papa blanca en vez de amarilla!
+PLÁTANO [sorpresa]: ¿Y ustedes quiénes son?
+CHOCLO [burla]: Somos el elenco peruano, compadre. Tenemos más variedad que tu novela de dos frutas.
+AJÍ LIMO [enojado]: ¡Pequeño pero picante! ¡Aquí el que pica soy yo!
+ROCOTO [grita]: ¿Qué dijiste, enano?
+(Llega el Camote, brillando.)
+CAMOTE [lento]: Papita... vine a decirte algo importante.
+PAPA [emocionada]: ¿Me amas?
+CAMOTE [dramático]: No... te van a hacer causa limeña.
+(Música dramática. Todos lloran.)
+CEBOLLA [llora]: No fui yo, juro que esta vez no fui yo.
+MARACUYÁ [burla]: Tranquila, amiga. Peor es ser fresa, a ella la usan para decorar.
+FRESA [grita]: ¡Oye!
+[dramático] ¿Terminará la Papa en la causa? ¿Quién pica más, el Rocoto o el Ají Limo? No te pierdas el próximo capítulo de... Novelas del Mercado.`;
 $('script').value=store.get('nov-script',EJEMPLO);
 $('script').oninput=()=>store.set('nov-script',$('script').value);
 $('gap').value=store.get('nov-gap','0.4');$('gapV').textContent=(+$('gap').value).toFixed(1);
@@ -115,14 +124,31 @@ $('gap').oninput=()=>{$('gapV').textContent=(+$('gap').value).toFixed(1);store.s
 
 /* ---- leer el guion ---- */
 const norm=s=>s.trim().toUpperCase();
+const EMO={
+'GRITA':{r:1.12,p:1.12,f:t=>t.replace(/[.]+$/,'')+'!'},
+'ENOJADO':{r:1.12,p:0.88,f:t=>t},'ENOJADA':{r:1.12,p:0.88,f:t=>t},
+'LLORA':{r:0.82,p:1.15,f:t=>t.replace(/,\s*/g,'... ')},
+'TRISTE':{r:0.85,p:0.9,f:t=>t.replace(/,\s*/g,'... ')},
+'SUSURRA':{r:0.88,p:0.95,v:0.55,f:t=>t},
+'FELIZ':{r:1.06,p:1.12,f:t=>t},'EMOCIONADO':{r:1.15,p:1.15,f:t=>t},'EMOCIONADA':{r:1.15,p:1.15,f:t=>t},
+'SORPRESA':{r:1.05,p:1.28,f:t=>t},'MIEDO':{r:1.2,p:1.2,f:t=>t.replace(/,\s*/g,'... ')},
+'DRAMATICO':{r:0.8,p:0.9,f:t=>t.replace(/,\s*/g,'... ')},'DRAMÁTICO':{r:0.8,p:0.9,f:t=>t.replace(/,\s*/g,'... ')},
+'RAPIDO':{r:1.35,p:1,f:t=>t},'RÁPIDO':{r:1.35,p:1,f:t=>t},'LENTO':{r:0.78,p:1,f:t=>t},
+'BURLA':{r:0.95,p:1.1,f:t=>t},'COQUETA':{r:0.9,p:1.15,f:t=>t},'COQUETO':{r:0.9,p:1.1,f:t=>t}
+};
 const parse=text=>{
 const out=[];
 text.replace(/\r/g,'').split('\n').forEach(line=>{
 let l=line.replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
 if(!l)return;
-const m=l.match(/^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ .'-]{0,24}):\s*(.+)$/);
-if(m)out.push({who:norm(m[1]),t:m[2].trim()});
-else out.push({who:'NARRADOR',t:l});
+let who='NARRADOR',emo='';
+const m=l.match(/^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ .'-]{0,24}?)\s*(\[[^\]]+\])?\s*:\s*(.+)$/);
+if(m){who=norm(m[1]);if(m[2])emo=m[2];l=m[3].trim()}
+const e2=l.match(/^\[([^\]]+)\]\s*(.*)$/);if(e2){emo='['+e2[1]+']';l=e2[2]}
+emo=emo.replace(/[\[\]]/g,'').trim().toUpperCase();
+l=l.replace(/\[[^\]]*\]/g,' ').replace(/\s+/g,' ').trim();
+const E=EMO[emo];if(E)l=E.f(l);
+out.push({who,t:l,emo});
 });
 return out.filter(x=>/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/.test(x.t));
 };
@@ -186,7 +212,7 @@ const say=(it,onend)=>{
 const c=cast[it.who]||cast.NARRADOR||{};
 const u=new SpeechSynthesisUtterance(it.t);
 const v=voices.find(v=>v.name===c.voice);if(v){u.voice=v;u.lang=v.lang}else u.lang='es-PE';
-u.pitch=c.pitch||1;u.rate=c.rate||1;
+const E=EMO[it.emo]||{};u.pitch=Math.min(2,(c.pitch||1)*(E.p||1));u.rate=Math.min(2,(c.rate||1)*(E.r||1));if(E.v)u.volume=E.v;
 u.onend=()=>onend&&onend();
 u.onerror=e=>{if(e.error==='interrupted'||e.error==='canceled')return;onend&&setTimeout(onend,200)};
 synth.speak(u);
@@ -199,7 +225,7 @@ renderCast();
 const items=parse($('script').value);if(!items.length)return;
 synth.cancel();playing=true;$('stop').disabled=false;let i=0;
 const next=()=>{if(!playing)return;if(i>=items.length){playing=false;$('stop').disabled=true;$('now').textContent='Fin.';return}
-const it=items[i++];$('now').textContent='🎙 '+it.who+': '+it.t;say(it,()=>setTimeout(next,+$('gap').value*1000))};
+const it=items[i++];$('now').textContent='🎙 '+it.who+(it.emo?' ['+it.emo.toLowerCase()+']':'')+': '+it.t;say(it,()=>setTimeout(next,+$('gap').value*1000))};
 next();
 };
 $('stop').onclick=()=>{playing=false;synth.cancel();$('stop').disabled=true;$('now').textContent='Detenido.'};
@@ -219,7 +245,7 @@ const e=s.enc.flush();if(e.length)s.chunks.push(new Uint8Array(e));
 urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
 const mp3=URL.createObjectURL(new Blob(s.chunks,{type:'audio/mpeg'}));
 const total=s.written/s.rate;
-const txt=s.marks.map((m,k)=>{const end=k+1<s.marks.length?s.marks[k+1].t:total;return fmt(m.t)+' - '+fmt(end)+' | '+m.who+': '+m.text}).join('\n');
+const txt=s.marks.map((m,k)=>{const end=k+1<s.marks.length?s.marks[k+1].t:total;return fmt(m.t)+' - '+fmt(end)+' | '+m.who+(m.emo?' ['+m.emo.toLowerCase()+']':'')+': '+m.text}).join('\n');
 const tim=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));urls=[mp3,tim];
 const stamp=new Date().toLocaleDateString('es-PE').replace(/\//g,'-');
 $('player').src=mp3;$('player').hidden=false;
@@ -267,7 +293,7 @@ if(i>=items.length){setTimeout(()=>finish(true),1200);return}
 const it=items[i++];
 $('fill').style.width=Math.round(i*100/items.length)+'%';
 $('now').textContent='⏺ Grabando '+i+' de '+items.length+' — '+it.who+': '+it.t;
-s.pending={who:it.who,text:it.t};
+s.pending={who:it.who,text:it.t,emo:it.emo};
 say(it,()=>{s.gapLeft=Math.round(s.rate*+$('gap').value);setTimeout(next,40)});
 };
 next();
