@@ -117,8 +117,8 @@ CEBOLLA [llora]: No fui yo, juro que esta vez no fui yo.
 MARACUYÁ [burla]: Tranquila, amiga. Peor es ser fresa, a ella la usan para decorar.
 FRESA [grita]: ¡Oye!
 [dramático] ¿Terminará la Papa en la causa? ¿Quién pica más, el Rocoto o el Ají Limo? No te pierdas el próximo capítulo de... Novelas del Mercado.`;
-$('script').value=store.get('nov-script',EJEMPLO);
-$('script').oninput=()=>store.set('nov-script',$('script').value);
+$('script').value=store.get('nov-script-v2',EJEMPLO);
+$('script').oninput=()=>store.set('nov-script-v2',$('script').value);
 $('gap').value=store.get('nov-gap','0.4');$('gapV').textContent=(+$('gap').value).toFixed(1);
 $('gap').oninput=()=>{$('gapV').textContent=(+$('gap').value).toFixed(1);store.set('nov-gap',$('gap').value)};
 
