@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modo Novela · Habla y Escribe</title>
+<meta name="theme-color" content="#ff7a3d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff8f2,#161018);--card:light-dark(#ffffff,#221a26);--ink:light-dark(#2a1a12,#f6eef4);
+--soft:light-dark(#7a6457,#bfaebb);--line:light-dark(#f0dccd,#3a2c3e);
+--orange:#ff7a3d;--green:#1fa67a;--red:#e2445c;--purple:#7b3fbf}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Nunito",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:820px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.logo{width:52px;height:52px;border-radius:16px;background:var(--orange);display:grid;place-items:center;font-size:28px;flex:none}
+h1{font-size:28px;line-height:1.05;margin:0;font-weight:900}
+header p{margin:2px 0 0;color:var(--soft);font-size:15px}
+header a{color:var(--purple);font-weight:800}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:16px}
+h2{font-size:20px;margin:0 0 8px;font-weight:900}
+textarea{width:100%;min-height:260px;font:inherit;font-size:17px;padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+textarea:focus,select:focus,button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+.small{font-size:14px;color:var(--soft)}
+.btn{font:inherit;font-weight:800;border:0;border-radius:14px;padding:12px 18px;min-height:48px;cursor:pointer;background:var(--line);color:var(--ink);display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.btn.main{background:var(--orange);color:#fff;font-size:19px;padding:14px 24px}
+.btn.alt{background:var(--purple);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+select{width:100%;font:inherit;font-size:15px;padding:8px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:42px}
+input[type=range]{width:100%;accent-color:var(--orange)}
+.cast{display:grid;gap:10px;margin-top:10px}
+.who{display:grid;grid-template-columns:140px 1fr 110px 110px 48px;gap:10px;align-items:center;padding:10px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.who b{font-size:16px;overflow-wrap:anywhere}
+.who label{font-size:12px;color:var(--soft);display:block}
+@media (max-width:640px){.who{grid-template-columns:1fr 1fr}.who b{grid-column:1/-1}}
+.bar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .2s}
+[hidden]{display:none!important}
+audio{width:100%;margin-top:12px}
+.now{margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--bg);font-weight:800;min-height:46px}
+.tips{font-size:15px;margin:6px 0 0;padding-left:20px}
+code{background:var(--bg);padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="logo">🎭</div>
+<div><h1>Modo Novela</h1><p>Una voz distinta para cada personaje · <a href="./">← volver a Habla y Escribe</a></p></div>
+</header>
+
+<section class="panel">
+<h2>1. Pega tu guion</h2>
+<ul class="tips">
+<li>Una línea por diálogo, con el nombre y dos puntos: <code>ROCOTO: ¡A mí nadie me rellena!</code></li>
+<li>Las líneas sin nombre las lee el <b>NARRADOR</b>.</li>
+<li>Lo que está entre paréntesis no se lee: <code>(llora la Cebolla)</code></li>
+</ul>
+<textarea id="script"></textarea>
+<div class="row"><button class="btn alt" id="detect">🔎 Buscar personajes</button><span class="small" id="detInfo"></span></div>
+</section>
+
+<section class="panel">
+<h2>2. Elige la voz de cada personaje</h2>
+<div class="small">Usa <b>Microsoft Edge</b>: tiene voces "Online (Natural)" de muchos países (Perú, México, Argentina, Colombia, España…). Cada país le da otra personalidad. El <b>tono</b> y la <b>velocidad</b> cambian cómo suena cada uno.</div>
+<div class="cast" id="cast"></div>
+</section>
+
+<section class="panel">
+<h2>3. Escuchar y grabar</h2>
+<div class="row">
+<button class="btn" id="play">▶ Escuchar</button>
+<button class="btn" id="stop" disabled>⏹ Detener</button>
+<label class="small" style="flex:1;min-width:200px">Pausa entre diálogos: <b id="gapV">0.4</b> s<input type="range" id="gap" min="0.1" max="1.5" step="0.1" value="0.4"></label>
+</div>
+<div class="row">
+<button class="btn main" id="rec">⏺ Grabar MP3 de la novela</button>
+<button class="btn" id="recStop" disabled>⏹ Terminar y guardar</button>
+</div>
+<div class="small">Al grabar, elige <b>"Toda la pantalla"</b> y marca <b>"Compartir también el audio del sistema"</b>. Silencia música y otras pestañas.</div>
+<div class="bar" id="bar" hidden><i id="fill"></i></div>
+<div class="now" id="now">Listo para empezar.</div>
+<audio id="player" controls hidden></audio>
+<div class="row" id="dlRow" hidden>
+<a class="btn" id="dlMp3">💾 Descargar MP3</a>
+<a class="btn" id="dlTimes">🕒 Descargar tiempos (para el video)</a>
+</div>
+</section>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const synth=window.speechSynthesis;
+const EJEMPLO=`En las redes, todos hablan del plátano infiel y la fresa traicionada... pero nadie habla de ella.
+(Aparece la Papa Amarilla, triste, en su canasta.)
+PAPA: Tres mil hermanas tengo... y ni una sale en TikTok.
+FRESA: Disculpa, ¿aquí graban la novela de la infidelidad?
+ROCOTO: ¡Aquí la única infidelidad es cuando la señora compra papa blanca en vez de amarilla!
+AJÍ LIMO: Pequeño pero picante, compadre. ¡Ni el Rocoto pica como yo!
+CAMOTE: Papita... vine a decirte algo importante.
+PAPA: ¿Me amas?
+CAMOTE: No... te vamos a hacer causa limeña.
+CEBOLLA: No fui yo, juro que esta vez no fui yo.
+¿Terminará la Papa en la causa? No te pierdas el próximo capítulo de... Novelas del Mercado.`;
+$('script').value=store.get('nov-script',EJEMPLO);
+$('script').oninput=()=>store.set('nov-script',$('script').value);
+$('gap').value=store.get('nov-gap','0.4');$('gapV').textContent=(+$('gap').value).toFixed(1);
+$('gap').oninput=()=>{$('gapV').textContent=(+$('gap').value).toFixed(1);store.set('nov-gap',$('gap').value)};
+
+/* ---- leer el guion ---- */
+const norm=s=>s.trim().toUpperCase();
+const parse=text=>{
+const out=[];
+text.replace(/\r/g,'').split('\n').forEach(line=>{
+let l=line.replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
+if(!l)return;
+const m=l.match(/^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ .'-]{0,24}):\s*(.+)$/);
+if(m)out.push({who:norm(m[1]),t:m[2].trim()});
+else out.push({who:'NARRADOR',t:l});
+});
+return out.filter(x=>/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/.test(x.t));
+};
+
+/* ---- voces ---- */
+let voices=[];
+let cast=JSON.parse(store.get('nov-cast','{}')||'{}');
+const esVoices=()=>voices.filter(v=>v.lang.toLowerCase().startsWith('es'));
+const score=v=>(/Natural|Online/i.test(v.name)?0:10)+(/es-PE/i.test(v.lang)?0:1);
+const loadVoices=()=>{voices=synth?synth.getVoices():[];renderCast()};
+// Sugerencias por nombre (si existe la voz en tu Edge)
+const SUG={
+'NARRADOR':[/Alex.*Peru|es-PE.*Alex/i,1.0,0.95],
+'PAPA':[/Camila/i,1.05,1.0],'PAPA AMARILLA':[/Camila/i,1.05,1.0],
+'ROCOTO':[/Jorge|es-MX/i,0.85,1.1],'AJÍ LIMO':[/Tomas|Tomás|es-AR/i,1.3,1.2],'AJI LIMO':[/Tomas|Tomás|es-AR/i,1.3,1.2],
+'CAMOTE':[/Gonzalo|es-CO/i,0.9,0.92],'CEBOLLA':[/Elena|es-AR/i,1.15,0.95],
+'FRESA':[/Salome|Salomé|es-CO/i,1.25,1.05],'PLÁTANO':[/Sebastian|Sebastián|es-VE/i,1.0,1.0],'PLATANO':[/Sebastian|Sebastián|es-VE/i,1.0,1.0],
+'LÚCUMA':[/Dalia|es-MX/i,0.95,0.9],'LUCUMA':[/Dalia|es-MX/i,0.95,0.9],'CHOCLO':[/Lorenzo|es-CL/i,1.1,1.15],
+'MARACUYÁ':[/Elvira|es-ES/i,1.1,1.05],'MARACUYA':[/Elvira|es-ES/i,1.1,1.05],'KION':[/Alvaro|Álvaro|es-ES/i,0.7,0.85]
+};
+const autoPick=(who,used)=>{
+const es=esVoices().sort((a,b)=>score(a)-score(b));
+if(!es.length)return{voice:'',pitch:1,rate:1};
+const s=SUG[who];
+if(s){const v=es.find(v=>s[0].test(v.name+' '+v.lang));if(v)return{voice:v.name,pitch:s[1],rate:s[2]}}
+const free=es.find(v=>!used.has(v.name))||es[used.size%es.length];
+return{voice:free.name,pitch:+(0.8+((used.size*0.17)%0.6)).toFixed(2),rate:1};
+};
+const whoList=()=>{const s=new Set(['NARRADOR']);parse($('script').value).forEach(x=>s.add(x.who));return[...s]};
+const renderCast=()=>{
+const names=whoList();
+const used=new Set(names.map(n=>cast[n]?.voice).filter(Boolean));
+names.forEach(n=>{if(!cast[n]||!voices.some(v=>v.name===cast[n].voice)){cast[n]=autoPick(n,used);used.add(cast[n].voice)}});
+store.set('nov-cast',JSON.stringify(cast));
+const es=esVoices().sort((a,b)=>score(a)-score(b)||a.lang.localeCompare(b.lang));
+const list=es.length?es:voices;
+$('cast').innerHTML='';
+names.forEach(n=>{
+const c=cast[n];
+const row=document.createElement('div');row.className='who';
+row.innerHTML=`<b>${n}</b>
+<div><label>Voz</label><select>${list.map(v=>`<option${v.name===c.voice?' selected':''}>${v.name}</option>`).join('')}</select></div>
+<div><label>Tono <span>${(+c.pitch).toFixed(2)}</span></label><input type="range" min="0.5" max="2" step="0.05" value="${c.pitch}"></div>
+<div><label>Velocidad <span>${(+c.rate).toFixed(2)}</span></label><input type="range" min="0.6" max="1.6" step="0.05" value="${c.rate}"></div>
+<button class="btn" title="Probar voz">▶</button>`;
+const [sel]=row.getElementsByTagName('select');const [rp,rr]=row.querySelectorAll('input');const sp=row.querySelectorAll('label span');
+sel.onchange=()=>{c.voice=sel.value;save()};
+rp.oninput=()=>{c.pitch=+rp.value;sp[0].textContent=c.pitch.toFixed(2);save()};
+rr.oninput=()=>{c.rate=+rr.value;sp[1].textContent=c.rate.toFixed(2);save()};
+row.querySelector('button').onclick=()=>{synth.cancel();const first=parse($('script').value).find(x=>x.who===n);say({who:n,t:first?first.t:'Hola, yo soy '+n.toLowerCase()+'.'})};
+$('cast').appendChild(row);
+});
+$('detInfo').textContent=names.length+' voces: '+names.join(', ');
+};
+const save=()=>store.set('nov-cast',JSON.stringify(cast));
+$('detect').onclick=renderCast;
+if(synth){loadVoices();synth.onvoiceschanged=loadVoices}
+else $('now').textContent='Tu navegador no tiene voces. Abre esta página en Microsoft Edge.';
+
+const say=(it,onend)=>{
+const c=cast[it.who]||cast.NARRADOR||{};
+const u=new SpeechSynthesisUtterance(it.t);
+const v=voices.find(v=>v.name===c.voice);if(v){u.voice=v;u.lang=v.lang}else u.lang='es-PE';
+u.pitch=c.pitch||1;u.rate=c.rate||1;
+u.onend=()=>onend&&onend();
+u.onerror=e=>{if(e.error==='interrupted'||e.error==='canceled')return;onend&&setTimeout(onend,200)};
+synth.speak(u);
+};
+
+/* ---- escuchar ---- */
+let playing=false;
+$('play').onclick=()=>{
+renderCast();
+const items=parse($('script').value);if(!items.length)return;
+synth.cancel();playing=true;$('stop').disabled=false;let i=0;
+const next=()=>{if(!playing)return;if(i>=items.length){playing=false;$('stop').disabled=true;$('now').textContent='Fin.';return}
+const it=items[i++];$('now').textContent='🎙 '+it.who+': '+it.t;say(it,()=>setTimeout(next,+$('gap').value*1000))};
+next();
+};
+$('stop').onclick=()=>{playing=false;synth.cancel();$('stop').disabled=true;$('now').textContent='Detenido.'};
+
+/* ---- grabar MP3 + tiempos de cada línea ---- */
+const loadLame=()=>window.lamejs?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');
+s.src='https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';s.onload=ok;s.onerror=()=>ko(new Error('mp3'));document.head.appendChild(s)});
+let sess=null,urls=[];
+const fmt=s=>{const m=Math.floor(s/60),x=(s%60).toFixed(2).padStart(5,'0');return m+':'+x};
+const finish=async save=>{
+const s=sess;if(!s)return;sess=null;synth.cancel();
+try{s.proc.disconnect();s.src.disconnect()}catch(e){}
+s.stream.getTracks().forEach(t=>t.stop());try{await s.ctx.close()}catch(e){}
+$('rec').disabled=false;$('recStop').disabled=true;$('bar').hidden=true;
+if(!save||!s.chunks.length){$('now').textContent='Grabación cancelada.';return}
+const e=s.enc.flush();if(e.length)s.chunks.push(new Uint8Array(e));
+urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
+const mp3=URL.createObjectURL(new Blob(s.chunks,{type:'audio/mpeg'}));
+const total=s.written/s.rate;
+const txt=s.marks.map((m,k)=>{const end=k+1<s.marks.length?s.marks[k+1].t:total;return fmt(m.t)+' - '+fmt(end)+' | '+m.who+': '+m.text}).join('\n');
+const tim=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));urls=[mp3,tim];
+const stamp=new Date().toLocaleDateString('es-PE').replace(/\//g,'-');
+$('player').src=mp3;$('player').hidden=false;
+$('dlMp3').href=mp3;$('dlMp3').download='novela-'+stamp+'.mp3';
+$('dlTimes').href=tim;$('dlTimes').download='novela-'+stamp+'-tiempos.txt';
+$('dlRow').hidden=false;$('dlMp3').click();
+$('now').textContent='¡Listo! Novela de '+fmt(total)+' guardada en MP3. Descarga también los tiempos para armar el video.';
+};
+$('rec').onclick=async()=>{
+renderCast();
+const items=parse($('script').value);
+if(!items.length){$('now').textContent='Pega primero tu guion.';return}
+let stream;
+try{stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},systemAudio:'include',selfBrowserSurface:'include'})}
+catch(e){$('now').textContent='No se dio permiso para grabar.';return}
+const at=stream.getAudioTracks()[0];
+if(!at){stream.getTracks().forEach(t=>t.stop());$('now').textContent='No se compartió el audio. Marca "Compartir también el audio del sistema".';return}
+stream.getVideoTracks().forEach(t=>t.stop());
+try{await loadLame()}catch(e){at.stop();$('now').textContent='No cargó el conversor MP3. Revisa tu internet.';return}
+const ctx=new AudioContext();
+const src=ctx.createMediaStreamSource(new MediaStream([at]));
+const proc=ctx.createScriptProcessor(4096,2,1);const mute=ctx.createGain();mute.gain.value=0;
+const enc=new lamejs.Mp3Encoder(1,ctx.sampleRate,128);
+const s=sess={ctx,src,proc,stream,enc,chunks:[],rate:ctx.sampleRate,written:0,marks:[],gapLeft:0,speaking:false};
+const maxSil=Math.round(ctx.sampleRate*0.15);let silRun=maxSil;
+// Solo se guarda el audio de las voces + la pausa elegida entre diálogos (sin silencios largos de carga)
+proc.onaudioprocess=ev=>{
+if(sess!==s)return;
+const L=ev.inputBuffer.getChannelData(0),R=ev.inputBuffer.numberOfChannels>1?ev.inputBuffer.getChannelData(1):L;
+let peak=0;for(let i=0;i<L.length;i++){const a=Math.abs((L[i]+R[i])/2);if(a>peak)peak=a}
+const out=new Int16Array(L.length);
+if(peak<0.008){
+silRun+=L.length;
+if(s.gapLeft>0){s.gapLeft-=L.length}else if(silRun>maxSil)return;
+}else{silRun=0;if(s.pending){s.marks.push({...s.pending,t:s.written/s.rate});s.pending=null}for(let i=0;i<L.length;i++){let x=(L[i]+R[i])/2;x=x<-1?-1:x>1?1:x;out[i]=x<0?x*0x8000:x*0x7fff}}
+const b=enc.encodeBuffer(out);if(b.length)s.chunks.push(new Uint8Array(b));s.written+=L.length;
+};
+src.connect(proc);proc.connect(mute);mute.connect(ctx.destination);
+at.onended=()=>finish(true);
+$('rec').disabled=true;$('recStop').disabled=false;$('bar').hidden=false;
+let i=0;await new Promise(r=>setTimeout(r,700));
+const next=()=>{
+if(sess!==s)return;
+if(i>=items.length){setTimeout(()=>finish(true),1200);return}
+const it=items[i++];
+$('fill').style.width=Math.round(i*100/items.length)+'%';
+$('now').textContent='⏺ Grabando '+i+' de '+items.length+' — '+it.who+': '+it.t;
+s.pending={who:it.who,text:it.t};
+say(it,()=>{s.gapLeft=Math.round(s.rate*+$('gap').value);setTimeout(next,40)});
+};
+next();
+};
+$('recStop').onclick=()=>finish(true);
+}
+</script>
+</body>
+</html>
