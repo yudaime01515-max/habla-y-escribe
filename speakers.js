@@ -48,6 +48,19 @@ export function clusterSpeakers(segs, T = 0.55, minDur = 3) {
       if (gap < 0.3 && (!segs[i].emb || avgSim(i, big[lab[j]]) >= bv - 0.12)) { lab[i] = lab[j]; break; }
     }
   }
+  // frases sin huella (muy cortas): el personaje más cercano en el tiempo que sea del mismo sexo
+  const cg = big.map(c => { const f = c.map(i => segs[i].f0).filter(Boolean).sort((a, b) => a - b); return f.length ? (f[Math.floor(f.length / 2)] > 165 ? 'F' : 'M') : ''; });
+  for (let i = 0; i < n; i++) {
+    if (segs[i].emb) continue;
+    const want = segs[i].f0 ? (segs[i].f0 > 165 ? 'F' : 'M') : '';
+    let bestJ = -1, bestD = 1e9;
+    for (let j = 0; j < n; j++) {
+      if (j === i || !segs[j].emb || lab[j] < 0) continue;
+      if (want && cg[lab[j]] && cg[lab[j]] !== want) continue;
+      const d = Math.abs(segs[j].a - segs[i].a); if (d < bestD) { bestD = d; bestJ = j; }
+    }
+    if (bestJ >= 0) lab[i] = lab[bestJ];
+  }
   for (let i = 0; i < n; i++) if (lab[i] < 0) lab[i] = i ? lab[i - 1] : 0;
   // 5) ordenar personajes por cuánto hablan y sacar hombre/mujer de cada uno
   const chars = big.map((_, k) => {
