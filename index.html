@@ -370,7 +370,7 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
     <details><summary>¿Funciona en el celular?</summary><p>Sí, en Chrome para Android. Para pasar videos largos a texto es mejor una PC, porque es más rápido.</p></details>
     <details><summary>¿Puedo instalarla como app?</summary><p>Sí. En Chrome o Edge toca "Instalar app" arriba (o el ícono de instalar en la barra de direcciones) y te queda un acceso directo.</p></details>
   </section>
-  <div style="text-align:center;margin-top:18px"><button class="btn" id="wipe">🧹 Borrar todo ahora</button><div class="small" style="margin-top:6px">Tus textos, grabaciones y transcripciones se borran solos al cerrar la página.</div></div>
+  <div style="text-align:center;margin-top:18px"><button class="btn" id="wipe">🧹 Borrar todo ahora</button><div class="small" style="margin-top:6px">Tus textos, grabaciones y transcripciones se borran solos al cerrar la página. Al traducir videos, los capítulos ya escuchados se guardan unas horas en tu PC por si recargas; este botón también los borra.</div></div>
   <footer>Habla y Escribe · Hecho en Perú 🇵🇪 · Gratis para creadores</footer>
 </div>
 <div class="toast" id="toast"></div>
@@ -743,7 +743,7 @@ $('ownAgain').onclick=()=>$('ownRec').click();
 const wipeAll=()=>{try{PRIV.forEach(k=>{sessionStorage.removeItem(k);localStorage.removeItem(k)})}catch(e){}
   [ownUrl,lastUrl].forEach(u=>{if(u)URL.revokeObjectURL(u)});ownUrl=lastUrl=null;segs=[]};
 window.addEventListener('pagehide',e=>{if(!e.persisted)wipeAll()});
-$('wipe').onclick=()=>{if(own)$('ownStop').click();wipeAll();ttsText.value='';sttText.value='';updCount();
+$('wipe').onclick=()=>{if(own)$('ownStop').click();wipeAll();try{indexedDB.deleteDatabase('hye-capitulos')}catch(e){}ttsText.value='';sttText.value='';updCount();
   ['ownPlayer','player'].forEach(id=>{$(id).removeAttribute('src');$(id).hidden=true});['ownDl','dlRow','saveSrt','saveVtt'].forEach(id=>$(id).hidden=true);
   $('fileName').textContent='';fileIn.value='';toast('Listo, se borró todo')};
 

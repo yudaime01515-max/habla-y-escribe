@@ -74,12 +74,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Si uno pide pausa, se usa el otro: así un video de hasta ~4 h sale sin esperar.
 const GROQ_MODELS = ['whisper-large-v3-turbo', 'whisper-large-v3'];
 const libreDesde = {};
-async function groqPiece(bytes, key, langCode, onWait) {
+async function groqPiece(bytes, key, langCode, onWait, maxWait = Infinity) {
   for (let tries = 0; tries < 12; tries++) {
     const now = Date.now();
     let model = GROQ_MODELS.find(m => !(libreDesde[m] > now));
     if (!model) {
       const wait = Math.max(3, (Math.min(...GROQ_MODELS.map(m => libreDesde[m])) - now) / 1000);
+      if (wait > maxWait) throw Object.assign(new Error('espera'), { espera: wait });
       onWait(wait); await sleep(wait * 1000 + 500); continue;
     }
     const fd = new FormData();
@@ -147,6 +148,23 @@ function embedSpans1(pcm, spans, onDl) {
 }
 const rmsOf = (pcm, a, b, sr = 16000) => { const s = Math.max(0, Math.floor(a * sr)), e = Math.min(pcm.length, Math.floor(b * sr)); let t = 0; for (let i = s; i < e; i++) t += pcm[i] * pcm[i]; return e > s ? Math.sqrt(t / (e - s)) : 0; };
 
+/* ---------- Memoria de capítulos ya escuchados ---------- */
+// Si recargas o paras, no se pierde lo escuchado: se guarda en tu navegador unas horas
+// (nunca sale de tu PC). El botón "Borrar todo ahora" lo borra al instante.
+const DB = 'hye-capitulos', TTL = 6 * 3600e3;
+function idb() { return new Promise((ok, ko) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('c'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); }
+async function cacheGet(k) {
+  try { const db = await idb(); return await new Promise(ok => { const q = db.transaction('c').objectStore('c').get(k); q.onsuccess = () => { const v = q.result; ok(v && Date.now() - v.t < TTL ? v.segs : null); }; q.onerror = () => ok(null); }); }
+  catch (e) { return null; }
+}
+async function cachePut(k, segs) { try { const db = await idb(); db.transaction('c', 'readwrite').objectStore('c').put({ t: Date.now(), segs }, k); } catch (e) { } }
+async function cachePurge() {
+  try { const db = await idb(); const c = db.transaction('c', 'readwrite').objectStore('c').openCursor();
+    c.onsuccess = () => { const x = c.result; if (!x) return; if (Date.now() - x.value.t > TTL) x.delete(); x.continue(); }; } catch (e) { }
+}
+export function clearCache() { try { indexedDB.deleteDatabase(DB); } catch (e) { } }
+const LOCAL_RESPALDO = 'Xenova/whisper-base';
+
 /* ---------- Todo junto ---------- */
 // opts: { engine:'groq'|'local', model, language (nombre whisper), langCode, key, onStatus(texto,%), shouldStop(), onPiece(segsNuevos) }
 export async function transcribe(file, opts) {
@@ -157,16 +175,29 @@ export async function transcribe(file, opts) {
   if (!total) throw new Error('No pude leer la duración. Prueba con un MP4 o MP3.');
   const n = Math.ceil(total / CHUNK), all = [], t0 = Date.now();
   const fmtLeft = s => s < 60 ? Math.ceil(s) + ' s' : Math.ceil(s / 60) + ' min';
+  cachePurge();
   const doPiece = async i => {
+    const ck = [file.name, file.size, file.lastModified, opts.speakers ? 1 : 0, opts.langCode || '', i].join('|');
+    const hit = await cacheGet(ck);
+    if (hit) { st('Capítulo ' + (i + 1) + ' de ' + n + ': ya lo había escuchado ✔', null); return hit; }
     const start = i * CHUNK, len = Math.min(CHUNK, total - start);
     const bytes = await audioPiece(ff, path, start, len);
     const pcm = (await decodeMp3(bytes, 16000)).getChannelData(0);
     let segs;
     if (opts.engine === 'groq') {
-      segs = (await groqPiece(bytes, opts.key, opts.langCode, w => st('⏳ Groq pide una pausa (límite gratis por hora). Sigo en ' + fmtLeft(w) + '…', null)))
-        .map(s => ({ a: s.start, b: s.end, t: (s.text || '').trim() })).filter(s => s.t);
-    } else {
-      segs = await localPiece(pcm, opts.model, opts.language, (l, t, dev) => st('Bajando el reconocimiento de voz' + (dev === 'webgpu' ? ' (con tu tarjeta de video)' : '') + ': ' + (l / 1048576).toFixed(0) + ' de ' + (t / 1048576).toFixed(0) + ' MB (solo la primera vez)', Math.round(l * 100 / t)),
+      try {
+        segs = (await groqPiece(bytes, opts.key, opts.langCode, w => st('⏳ Groq pide una pausa corta. Sigo en ' + fmtLeft(w) + '…', null), 90))
+          .map(s => ({ a: s.start, b: s.end, t: (s.text || '').trim() })).filter(s => s.t);
+      } catch (e) {
+        if (!e.espera) throw e;
+        // Groq descansa: en vez de esperar, este capítulo lo escucha tu PC (tarjeta de video)
+        st('Groq descansa ' + fmtLeft(e.espera) + ': el capítulo ' + (i + 1) + ' lo escucha tu PC para no esperar…', null);
+        segs = null;
+      }
+    }
+    if (!segs) {
+      const model = opts.engine === 'groq' ? LOCAL_RESPALDO : opts.model;
+      segs = await localPiece(pcm, model, opts.language, (l, t, dev) => st('Bajando el reconocimiento de voz' + (dev === 'webgpu' ? ' (con tu tarjeta de video)' : '') + ': ' + (l / 1048576).toFixed(0) + ' de ' + (t / 1048576).toFixed(0) + ' MB (solo la primera vez)', Math.round(l * 100 / t)),
         (d, t, dev) => st('Escuchando el video… capítulo ' + (i + 1) + ' de ' + n + ' (' + Math.round(d * 100 / t) + '% de este capítulo' + (dev === 'webgpu' ? ', con tu tarjeta de video' : ', con el procesador: más lento') + ')', Math.round((i + d / t) * 100 / n)));
     }
     segs.forEach(s => { s.f0 = pitchOf(pcm, s.a, s.b); s.rms = rmsOf(pcm, s.a, s.b); });
@@ -178,6 +209,7 @@ export async function transcribe(file, opts) {
       } catch (e) { console.warn('Sin personajes', e); }
     }
     segs.forEach(s => { s.a += start; s.b = Math.min(s.b + start, total); });
+    if (!stop()) cachePut(ck, segs);
     return segs;
   };
   // 2 capítulos a la vez: con Groq en paralelo; en tu PC como cadena de montaje (escuchar / personajes).
