@@ -94,14 +94,19 @@ async function groqPiece(bytes, key, langCode, onWait) {
 }
 
 /* ---------- Motor 💻 Local: Whisper en un trabajador aparte ---------- */
+// Fila de espera: cada trabajador hace una cosa a la vez, pero mientras uno reconoce
+// a los personajes del capítulo 1, el otro ya escucha el capítulo 2 (como una cadena de montaje).
+const fila = () => { let p = Promise.resolve(); return fn => { const r = p.then(fn); p = r.catch(() => { }); return r; }; };
+const filaVoz = fila(), filaPers = fila();
 let worker = null;
-function localPiece(pcm, model, language, onDl, onInner) {
+const localPiece = (...a) => filaVoz(() => localPiece1(...a));
+function localPiece1(pcm, model, language, onDl, onInner) {
   worker = worker || new Worker('asr-worker.js', { type: 'module' });
   return new Promise((ok, ko) => {
     const segs = [];
     worker.onmessage = ({ data: m }) => {
       if (m.type === 'download') onDl(m.loaded, m.total, m.device);
-      else if (m.type === 'chunk') { m.segs.forEach(g => segs.push(g)); if (onInner) onInner(m.done, m.total); }
+      else if (m.type === 'chunk') { m.segs.forEach(g => segs.push(g)); if (onInner) onInner(m.done, m.total, m.device); }
       else if (m.type === 'end') ok(segs);
       else if (m.type === 'error') ko(new Error(m.message));
     };
@@ -114,7 +119,8 @@ export function stopLocal() { if (worker) worker.postMessage({ type: 'stop' }); 
 
 /* ---------- Huella de voz (para saber qué personaje habla) ---------- */
 let spk = null, spkId = 0;
-function embedSpans(pcm, spans, onDl) {
+const embedSpans = (...a) => filaPers(() => embedSpans1(...a));
+function embedSpans1(pcm, spans, onDl) {
   spk = spk || new Worker('spk-worker.js', { type: 'module' });
   const id = ++spkId;
   return new Promise((ok, ko) => {
@@ -150,7 +156,7 @@ export async function transcribe(file, opts) {
         .map(s => ({ a: s.start, b: s.end, t: (s.text || '').trim() })).filter(s => s.t);
     } else {
       segs = await localPiece(pcm, opts.model, opts.language, (l, t, dev) => st('Bajando el reconocimiento de voz' + (dev === 'webgpu' ? ' (con tu tarjeta de video)' : '') + ': ' + (l / 1048576).toFixed(0) + ' de ' + (t / 1048576).toFixed(0) + ' MB (solo la primera vez)', Math.round(l * 100 / t)),
-        (d, t) => st('Escuchando el video… capítulo ' + (i + 1) + ' de ' + n + ' (' + Math.round(d * 100 / t) + '% de este capítulo)', Math.round((i + d / t) * 100 / n)));
+        (d, t, dev) => st('Escuchando el video… capítulo ' + (i + 1) + ' de ' + n + ' (' + Math.round(d * 100 / t) + '% de este capítulo' + (dev === 'webgpu' ? ', con tu tarjeta de video' : ', con el procesador: más lento') + ')', Math.round((i + d / t) * 100 / n)));
     }
     segs.forEach(s => { s.f0 = pitchOf(pcm, s.a, s.b); s.rms = rmsOf(pcm, s.a, s.b); });
     if (opts.speakers && segs.length) {
@@ -163,8 +169,8 @@ export async function transcribe(file, opts) {
     segs.forEach(s => { s.a += start; s.b = Math.min(s.b + start, total); });
     return segs;
   };
-  // Groq: 2 capítulos a la vez. Local: de uno en uno (tu PC trabaja con uno).
-  const par = opts.engine === 'groq' ? 2 : 1, results = new Array(n);
+  // 2 capítulos a la vez: con Groq en paralelo; en tu PC como cadena de montaje (escuchar / personajes).
+  const par = 2, results = new Array(n);
   let next = 0, done = 0;
   const run = async () => {
     while (next < n && !stop()) {
