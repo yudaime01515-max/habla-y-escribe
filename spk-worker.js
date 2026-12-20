@@ -15,6 +15,10 @@ async function load(post) {
     }
   };
   proc = await AutoProcessor.from_pretrained(ID, { progress_callback });
+  // con la tarjeta de video si se puede (mucho más rápido); si no, con el procesador
+  let gpu = false;
+  try { gpu = !!(navigator.gpu && await navigator.gpu.requestAdapter()); } catch (e) { }
+  if (gpu) { try { model = await AutoModel.from_pretrained(ID, { progress_callback, dtype: 'fp32', device: 'webgpu' }); return; } catch (e) { } }
   model = await AutoModel.from_pretrained(ID, { progress_callback, dtype: 'fp32' });
 }
 
@@ -27,7 +31,7 @@ self.onmessage = async ({ data }) => {
     for (const [a, b] of spans) {
       let s = Math.floor(a * 16000), e = Math.floor(b * 16000);
       if (e - s < 16000 * 0.7) { out.push(null); continue; } // muy corta: se decide luego
-      if (e - s > 16000 * 8) { const mid = (s + e) >> 1; s = mid - 16000 * 4; e = mid + 16000 * 4; } // máx. 8 s
+      if (e - s > 16000 * 3) { const mid = (s + e) >> 1; s = mid - 16000 * 1.5; e = mid + 16000 * 1.5; } // basta con 3 s del centro de la frase
       const inputs = await proc(pcm.slice(s, e));
       const res = await model(inputs);
       const t = res.embeddings || res.last_hidden_state || Object.values(res)[0];

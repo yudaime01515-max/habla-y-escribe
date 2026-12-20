@@ -95,13 +95,13 @@ async function groqPiece(bytes, key, langCode, onWait) {
 
 /* ---------- Motor 💻 Local: Whisper en un trabajador aparte ---------- */
 let worker = null;
-function localPiece(pcm, model, language, onDl) {
+function localPiece(pcm, model, language, onDl, onInner) {
   worker = worker || new Worker('asr-worker.js', { type: 'module' });
   return new Promise((ok, ko) => {
     const segs = [];
     worker.onmessage = ({ data: m }) => {
       if (m.type === 'download') onDl(m.loaded, m.total, m.device);
-      else if (m.type === 'chunk') m.segs.forEach(g => segs.push(g));
+      else if (m.type === 'chunk') { m.segs.forEach(g => segs.push(g)); if (onInner) onInner(m.done, m.total); }
       else if (m.type === 'end') ok(segs);
       else if (m.type === 'error') ko(new Error(m.message));
     };
@@ -149,10 +149,12 @@ export async function transcribe(file, opts) {
       segs = (await groqPiece(bytes, opts.key, opts.langCode, w => st('⏳ Groq pide una pausa (límite gratis por hora). Sigo en ' + fmtLeft(w) + '…', null)))
         .map(s => ({ a: s.start, b: s.end, t: (s.text || '').trim() })).filter(s => s.t);
     } else {
-      segs = await localPiece(pcm, opts.model, opts.language, (l, t, dev) => st('Bajando el reconocimiento de voz' + (dev === 'webgpu' ? ' (con tu tarjeta de video)' : '') + ': ' + (l / 1048576).toFixed(0) + ' de ' + (t / 1048576).toFixed(0) + ' MB (solo la primera vez)', Math.round(l * 100 / t)));
+      segs = await localPiece(pcm, opts.model, opts.language, (l, t, dev) => st('Bajando el reconocimiento de voz' + (dev === 'webgpu' ? ' (con tu tarjeta de video)' : '') + ': ' + (l / 1048576).toFixed(0) + ' de ' + (t / 1048576).toFixed(0) + ' MB (solo la primera vez)', Math.round(l * 100 / t)),
+        (d, t) => st('Escuchando el video… capítulo ' + (i + 1) + ' de ' + n + ' (' + Math.round(d * 100 / t) + '% de este capítulo)', Math.round((i + d / t) * 100 / n)));
     }
     segs.forEach(s => { s.f0 = pitchOf(pcm, s.a, s.b); s.rms = rmsOf(pcm, s.a, s.b); });
     if (opts.speakers && segs.length) {
+      st('Capítulo ' + (i + 1) + ' de ' + n + ': reconociendo a los personajes…', null);
       try {
         const embs = await embedSpans(pcm, segs.map(s => [s.a, s.b]), (l, t) => st('Bajando el reconocedor de personajes: ' + (l / 1048576).toFixed(0) + ' de ' + (t / 1048576).toFixed(0) + ' MB (solo la primera vez)', null));
         segs.forEach((s, k) => s.emb = embs[k]);
