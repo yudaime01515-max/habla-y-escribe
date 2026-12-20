@@ -70,11 +70,21 @@ export function pitchOf(pcm, a, b, sr = 16000) {
 
 /* ---------- Motor ⚡ Turbo: Groq ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Groq tiene 2 "oídos" gratis, cada uno con su propio límite (2 h de audio por hora cada uno).
+// Si uno pide pausa, se usa el otro: así un video de hasta ~4 h sale sin esperar.
+const GROQ_MODELS = ['whisper-large-v3-turbo', 'whisper-large-v3'];
+const libreDesde = {};
 async function groqPiece(bytes, key, langCode, onWait) {
-  for (let tries = 0; tries < 8; tries++) {
+  for (let tries = 0; tries < 12; tries++) {
+    const now = Date.now();
+    let model = GROQ_MODELS.find(m => !(libreDesde[m] > now));
+    if (!model) {
+      const wait = Math.max(3, (Math.min(...GROQ_MODELS.map(m => libreDesde[m])) - now) / 1000);
+      onWait(wait); await sleep(wait * 1000 + 500); continue;
+    }
     const fd = new FormData();
     fd.append('file', new Blob([bytes], { type: 'audio/mpeg' }), 'audio.mp3');
-    fd.append('model', 'whisper-large-v3-turbo');
+    fd.append('model', model);
     fd.append('response_format', 'verbose_json');
     fd.append('temperature', '0');
     if (langCode) fd.append('language', langCode);
@@ -84,9 +94,10 @@ async function groqPiece(bytes, key, langCode, onWait) {
     if (r.status === 401) throw new Error('clave');
     if (r.status === 429 || r.status >= 500) {
       let wait = +(r.headers.get('retry-after') || 0);
-      const m = txt.match(/try again in (?:(\d+)m)?([\d.]+)s/i); if (m) wait = (+m[1] || 0) * 60 + parseFloat(m[2]);
+      const m = txt.match(/try again in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s/i); if (m) wait = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + parseFloat(m[3]);
       wait = Math.min(Math.max(wait || 10 * (tries + 1), 3), 3600);
-      onWait(wait); await sleep(wait * 1000 + 500); continue;
+      libreDesde[model] = Date.now() + wait * 1000;
+      continue;
     }
     throw new Error('Groq: ' + (txt.slice(0, 150) || r.status));
   }
