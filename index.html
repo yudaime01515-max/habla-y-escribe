@@ -3,71 +3,118 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Habla y Escribe</title>
-<meta name="theme-color" content="#2b59c3">
+<title>Habla y Escribe · Texto a voz y voz a texto gratis (MP3, SRT)</title>
+<meta name="description" content="Convierte texto a voz en MP3 con voces naturales de Perú y Latinoamérica, y pasa audio o video a texto con subtítulos .srt. Gratis, sin registro y tu archivo no sale de tu equipo.">
+<meta name="keywords" content="texto a voz, voz a texto, texto a voz gratis, narrar en mp3, transcribir audio, video a texto, subtitulos srt, voz peruana">
+<link rel="canonical" href="https://yudaime01515-max.github.io/habla-y-escribe/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Habla y Escribe · Texto a voz y voz a texto gratis">
+<meta property="og:description" content="Narra tus textos en MP3 y pasa audios o videos a texto con subtítulos. Gratis y sin registro.">
+<meta property="og:url" content="https://yudaime01515-max.github.io/habla-y-escribe/">
+<meta property="og:locale" content="es_PE">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0b1020">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Habla y Escribe","url":"https://yudaime01515-max.github.io/habla-y-escribe/","applicationCategory":"MultimediaApplication","operatingSystem":"Windows, Android, macOS, iOS","inLanguage":"es","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Texto a voz en MP3 y voz, audio o video a texto con subtítulos SRT, gratis en el navegador."}</script>
 <style>
-:root{color-scheme:light dark;
---bg:light-dark(#f4f7ff,#0f1629);--card:light-dark(#ffffff,#18223d);--ink:light-dark(#16203a,#eef2ff);
---soft:light-dark(#5b6788,#a8b3d6);--line:light-dark(#dbe3f7,#2a3760);
---blue:#2b59c3;--orange:#ff7a3d;--green:#1fa67a;--red:#e2445c}
+:root{color-scheme:dark;
+--bg:#0b1020;--bg2:#121a33;--card:rgba(24,33,64,.78);--ink:#eef2ff;--soft:#a9b4d8;--line:#2a3762;
+--blue:#5b8cff;--violet:#9b6bff;--orange:#ff7a3d;--green:#22c493;--red:#ff4d6d;
+--grad:linear-gradient(135deg,#5b8cff 0%,#9b6bff 55%,#ff7a3d 100%)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Nunito",system-ui,sans-serif;overflow-x:clip}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);font:17px/1.55 "Nunito",system-ui,sans-serif;overflow-x:clip;
+background:radial-gradient(900px 500px at 10% -10%,#26307a55,transparent 60%),radial-gradient(800px 500px at 100% 0%,#6b2c8f44,transparent 60%),var(--bg);min-height:100vh}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.wrap{max-width:720px;margin:0 auto;padding:20px 16px 40px}
-header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
-.logo{width:48px;height:48px;border-radius:14px;background:var(--blue);display:grid;place-items:center;flex:none}
-h1{font-size:28px;line-height:1.05;margin:0;font-weight:900}
-header p{margin:2px 0 0;color:var(--soft);font-size:15px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px;margin-bottom:16px}
-.tab{font:inherit;font-weight:800;border:0;border-radius:13px;padding:14px 8px;background:transparent;color:var(--soft);cursor:pointer;min-height:52px}
-.tab[aria-selected=true]{background:var(--blue);color:#fff}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px}
+.wrap{max-width:760px;margin:0 auto;padding:18px 16px 40px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:19px}
+.logo{width:42px;height:42px;border-radius:13px;background:var(--grad);display:grid;place-items:center;flex:none;box-shadow:0 6px 20px #5b8cff55}
+#installBtn{font-size:15px;padding:8px 14px;min-height:40px}
+.hero{text-align:center;padding:22px 4px 8px}
+.hero h1{font-size:clamp(30px,7vw,46px);line-height:1.05;margin:0 0 10px;font-weight:900;letter-spacing:-.5px}
+.hero h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:0 auto;color:var(--soft);max-width:560px}
+.wave{display:flex;justify-content:center;align-items:center;gap:5px;height:46px;margin:16px 0 8px}
+.wave i{display:block;width:6px;border-radius:9px;background:var(--grad);animation:wv 1.1s ease-in-out infinite}
+.wave i:nth-child(odd){animation-delay:-.35s}.wave i:nth-child(3n){animation-delay:-.7s}
+@keyframes wv{0%,100%{height:10px}50%{height:42px}}
+.badges{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0 18px}
+.badges span{font-size:14px;font-weight:800;padding:6px 12px;border-radius:99px;background:#ffffff10;border:1px solid var(--line)}
+.edge{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:16px;margin-bottom:16px;background:linear-gradient(135deg,#1d3a8a55,#5b2a8a44);border:1px solid #4c5fb0}
+.edge b{color:#fff}.edge .small{color:#cdd6f6}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px;margin-bottom:16px;position:sticky;top:8px;z-index:5;backdrop-filter:blur(10px)}
+.tab{font:inherit;font-weight:800;border:0;border-radius:13px;padding:13px 8px;background:transparent;color:var(--soft);cursor:pointer;min-height:50px}
+.tab[aria-selected=true]{background:var(--grad);color:#fff;box-shadow:0 6px 18px #5b8cff44}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;backdrop-filter:blur(10px);box-shadow:0 20px 50px #0006}
 .panel[hidden]{display:none}
+.step{display:flex;align-items:center;gap:10px;font-weight:900;font-size:18px;margin:0 0 10px}
+.step em{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--grad);font-size:15px;flex:none}
 label.t{display:block;font-weight:800;margin:0 0 6px}
-textarea{width:100%;min-height:170px;font:inherit;font-size:18px;padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
-textarea:focus,select:focus,button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+textarea{width:100%;min-height:180px;font:inherit;font-size:18px;padding:14px;border-radius:14px;border:2px solid var(--line);background:#0b1020cc;color:var(--ink);resize:vertical}
+textarea:focus,select:focus,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:14px}
-select{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
-input[type=range]{width:100%;accent-color:var(--blue);min-height:32px}
+select{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:#0b1020;color:var(--ink);min-height:44px}
+input[type=range]{width:100%;accent-color:var(--violet);min-height:32px}
 .small{font-size:14px;color:var(--soft)}
-.btn{font:inherit;font-weight:800;border:0;border-radius:14px;padding:12px 18px;min-height:48px;cursor:pointer;background:var(--line);color:var(--ink);display:inline-flex;align-items:center;gap:8px}
-.btn.main{background:var(--orange);color:#fff;font-size:19px;padding:14px 24px}
+.btn{font:inherit;font-weight:800;border:1px solid var(--line);border-radius:14px;padding:11px 16px;min-height:46px;cursor:pointer;background:#ffffff0d;color:var(--ink);display:inline-flex;align-items:center;gap:8px;transition:transform .1s,background .2s}
+.btn:hover{background:#ffffff1a}.btn:active{transform:scale(.97)}
+.btn.main{background:var(--grad);border:0;color:#fff;font-size:18px;padding:13px 22px;box-shadow:0 8px 22px #9b6bff44}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.mic{width:150px;height:150px;border-radius:50%;border:0;background:var(--blue);color:#fff;display:grid;place-items:center;margin:6px auto 8px;cursor:pointer;box-shadow:0 10px 0 #1d3f8f}
-.mic:active{transform:translateY(4px);box-shadow:0 6px 0 #1d3f8f}
-.mic.on{background:var(--red);box-shadow:0 10px 0 #9c2236;animation:pulse 1.2s infinite}
+.mic{width:140px;height:140px;border-radius:50%;border:0;background:var(--grad);color:#fff;display:grid;place-items:center;margin:6px auto 8px;cursor:pointer;box-shadow:0 0 0 10px #5b8cff22,0 14px 34px #5b8cff55}
+.mic:active{transform:scale(.96)}
+.mic.on{background:var(--red);box-shadow:0 0 0 12px #ff4d6d33;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{transform:scale(1.05)}}
 .state{text-align:center;font-weight:800;margin-bottom:14px;min-height:26px}
 .interim{color:var(--soft);font-style:italic;min-height:24px;margin-top:8px}
-.note{margin-top:14px;padding:12px 14px;border-radius:12px;background:light-dark(#fff4ec,#2b2030);font-size:15px}
+.note{margin-top:14px;padding:12px 14px;border-radius:12px;background:#ff7a3d22;border:1px solid #ff7a3d66;font-size:15px}
 .note[hidden]{display:none}
 .dl{margin-top:20px;padding-top:18px;border-top:2px dashed var(--line)}
 .bar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0 6px}
-.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .2s}
-.bar[hidden],#player[hidden],#dlRow[hidden]{display:none}
+.bar i{display:block;height:100%;width:0;background:var(--grad);transition:width .2s}
+.bar[hidden],#player[hidden],#dlRow[hidden],[hidden]{display:none!important}
 #player{width:100%;margin-top:12px}
 a.btn{text-decoration:none}
-.up{padding:14px;border-radius:16px;background:var(--bg);border:2px dashed var(--line);margin-bottom:6px}
-#apiKey{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.up{padding:14px;border-radius:16px;background:#0b102088;border:2px dashed var(--line);margin-bottom:6px}
+.drop{display:block;text-align:center;padding:20px 12px;border-radius:14px;border:2px dashed #4c5fb0;background:#5b8cff10;cursor:pointer;transition:background .2s,border-color .2s}
+.drop.over{background:#9b6bff26;border-color:var(--violet)}
+.drop b{display:block;font-size:18px}
+#apiKey{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:#0b1020;color:var(--ink);min-height:44px}
 .key[hidden]{display:none}
-.rec{margin-top:20px;padding:16px;border-radius:16px;border:2px solid var(--orange);background:light-dark(#fff7f1,#2a2030)}
-.tips{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--bg);font-size:15px}
+.rec{margin-top:20px;padding:16px;border-radius:16px;border:1px solid #ff7a3d88;background:linear-gradient(135deg,#ff7a3d1a,#9b6bff14)}
+.tips{margin-top:12px;padding:10px 14px;border-radius:12px;background:#0b102088;border:1px solid var(--line);font-size:15px}
 .tips summary{font-weight:800;cursor:pointer;min-height:32px}
 .tips ul{margin:8px 0 0;padding-left:20px}
-input[type=file]{font:inherit;font-size:15px;width:100%;min-height:44px}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:800;opacity:0;transition:opacity .2s;pointer-events:none}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#fff;color:#0b1020;padding:10px 18px;border-radius:999px;font-weight:800;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
 .toast.show{opacity:1}
+.faq{margin-top:26px}
+.faq h2{font-size:24px;margin:0 0 12px;text-align:center}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:10px}
+.faq summary{font-weight:800;cursor:pointer}
+.faq p{margin:8px 0 0;color:var(--soft)}
+footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <div class="logo"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 9v6M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></div>
-    <div><h1>Habla y Escribe</h1><p>Convierte tu texto en voz y tu voz en texto</p></div>
-  </header>
+  <div class="top">
+    <div class="brand"><div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 9v6M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></div>Habla y Escribe</div>
+    <button class="btn" id="installBtn" hidden>📲 Instalar app</button>
+  </div>
+  <section class="hero">
+    <h1>Tu texto en <span>voz</span>.<br>Tu voz en <span>texto</span>.</h1>
+    <p>Narra tus historias en MP3 con voces naturales de Perú y Latinoamérica, y pasa audios o videos a texto con subtítulos .srt.</p>
+    <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="badges"><span>✅ 100% gratis</span><span>🔒 Tu archivo no sale de tu equipo</span><span>🙌 Sin registro</span></div>
+  </section>
+  <div class="edge" id="edgeTip"><div style="font-size:26px">💡</div><div><b>Truco: abre esta página en Microsoft Edge</b><div class="small">Ahí aparecen las voces "Online (Natural)", como <b>Alex</b> y <b>Camila de Perú</b>, que suenan como una persona real.</div></div></div>
 
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tab-tts" aria-selected="true">🔊 Texto a voz</button>
@@ -76,8 +123,10 @@ input[type=file]{font:inherit;font-size:15px;width:100%;min-height:44px}
 
   <!-- TEXTO A VOZ -->
   <section class="panel" id="p-tts">
-    <label class="t" for="ttsText">Escribe o pega tu texto</label>
+    <div class="step"><em>1</em>Escribe, pega o abre tu texto</div>
+    <div class="row" style="margin:0 0 10px"><label class="btn" for="txtFile">📄 Abrir archivo .txt</label><input type="file" id="txtFile" accept=".txt,.md,.srt,text/plain"><span class="small" id="dur"></span></div>
     <textarea id="ttsText" placeholder="Hola, este es mi texto…">Hola, soy tu nueva app. Escribe aquí lo que quieras y yo lo leo en voz alta.</textarea>
+    <div class="step" style="margin-top:16px"><em>2</em>Elige la voz y escucha</div>
     <div class="row">
       <button class="btn main" id="play">▶ Escuchar</button>
       <button class="btn" id="pause" disabled>⏸ Pausa</button>
@@ -90,7 +139,7 @@ input[type=file]{font:inherit;font-size:15px;width:100%;min-height:44px}
       <div><label class="t" for="pitch">Tono: <span id="pitchV">1.0</span></label><input type="range" id="pitch" min="0.5" max="2" step="0.1" value="1"></div>
     </div>
     <div class="rec">
-      <label class="t">🇵🇪 Narrar y grabar en MP3 con la voz de arriba (gratis y sin límite)</label>
+      <div class="step"><em>3</em>Guárdalo en MP3</div><label class="t">🇵🇪 Narrar y grabar en MP3 con la voz de arriba (gratis y sin límite)</label>
       <div class="small">Funciona con las voces "Online (Natural)" de <b>Microsoft Edge</b>, como <b>Alex</b> o <b>Camila (Perú)</b>. La página graba mientras la voz lee; un capítulo de 20 min tarda 20 min.</div>
       <div class="row">
         <button class="btn main" id="recBtn">⏺ Narrar y grabar MP3</button>
@@ -155,17 +204,18 @@ input[type=file]{font:inherit;font-size:15px;width:100%;min-height:44px}
         </select></div>
     </div>
     <div class="up">
-      <label class="t" for="file">📁 ¿Ya tienes un audio grabado? Súbelo</label>
-      <div class="grid" style="margin-top:0">
-        <input type="file" id="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.opus,.webm,.mp4">
-        <select id="model">
+      <div class="step"><em>📁</em>¿Ya tienes un audio o video? Súbelo</div>
+      <label class="drop" id="drop" for="file"><b>Arrastra aquí tu audio o video</b><span class="small">o toca para elegirlo · MP3, WAV, M4A, audios de WhatsApp, MP4, MOV, WEBM</span><div id="fileName" class="small" style="margin-top:6px;color:#fff"></div></label>
+      <input type="file" id="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.opus,.webm,.mp4,.mov,.mkv,.3gp">
+      <div class="grid">
+        <select id="model" aria-label="Calidad">
           <option value="Xenova/whisper-base">Rápido (baja unos 80 MB)</option>
           <option value="Xenova/whisper-small">Más exacto (baja unos 250 MB, más lento)</option>
         </select>
       </div>
-      <div class="row" style="margin-top:10px"><button class="btn main" id="trBtn">📝 Pasar audio a texto</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn main" id="trBtn">📝 Pasar a texto</button><button class="btn" id="trStop" hidden>⏹ Parar</button></div>
       <div class="bar" id="bar2" hidden><i id="barFill2"></i></div>
-      <div class="small" id="trState">Funciona con audios de WhatsApp, MP3, WAV, M4A… El audio no sale de tu equipo.</div>
+      <div class="small" id="trState">El archivo no sale de tu equipo: todo se hace en tu navegador.</div>
     </div>
     <label class="t" for="sttText" style="margin-top:16px">Tu texto</label>
     <textarea id="sttText" placeholder="Aquí aparecerá lo que digas…"></textarea>
@@ -173,11 +223,24 @@ input[type=file]{font:inherit;font-size:15px;width:100%;min-height:44px}
     <div class="row">
       <button class="btn main" id="copy">📋 Copiar</button>
       <button class="btn" id="save">💾 Guardar .txt</button>
+      <button class="btn" id="saveSrt" hidden>🎬 Subtítulos .srt</button>
+      <button class="btn" id="saveVtt" hidden>🎬 Subtítulos .vtt</button>
       <button class="btn" id="toVoice">🔊 Escucharlo</button>
       <button class="btn" id="clear">🗑 Borrar</button>
     </div>
     <p class="note" id="sttNote" hidden></p>
   </section>
+
+  <section class="faq">
+    <h2>Preguntas frecuentes</h2>
+    <details><summary>¿Es gratis de verdad?</summary><p>Sí. No necesitas cuenta ni tarjeta. Las voces y el reconocimiento de voz funcionan dentro de tu navegador.</p></details>
+    <details><summary>¿Se suben mis audios o videos a algún servidor?</summary><p>No. Cuando pasas un audio o video a texto, el archivo se procesa en tu propio equipo. Solo la primera vez se baja el modelo de voz, y queda guardado.</p></details>
+    <details><summary>¿Cómo consigo la voz peruana de Alex o Camila?</summary><p>Abre la página en Microsoft Edge y elige en "Voz" la que diga "Online (Natural)" y "es-PE". Luego usa "Narrar y grabar MP3".</p></details>
+    <details><summary>¿Puedo sacar subtítulos para mis videos de YouTube o TikTok?</summary><p>Sí. Sube tu video en "Voz a texto" y al terminar toca "Subtítulos .srt". Ese archivo se sube a YouTube o se abre en CapCut y otros editores.</p></details>
+    <details><summary>¿Funciona en el celular?</summary><p>Sí, en Chrome para Android. Para pasar videos largos a texto es mejor una PC, porque es más rápido.</p></details>
+    <details><summary>¿Puedo instalarla como app?</summary><p>Sí. En Chrome o Edge toca "Instalar app" arriba (o el ícono de instalar en la barra de direcciones) y te queda un acceso directo.</p></details>
+  </section>
+  <footer>Habla y Escribe · Hecho en Perú 🇵🇪 · Gratis para creadores</footer>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -200,7 +263,17 @@ show(store.get('hye-tab','tts'));
 const synth=window.speechSynthesis;
 const ttsText=$('ttsText');
 ttsText.value=store.get('hye-tts',ttsText.value);
-const updCount=()=>{const w=ttsText.value.trim().split(/\s+/).filter(Boolean).length;$('count').textContent=w+' palabras'};
+const updCount=()=>{const w=ttsText.value.trim().split(/\s+/).filter(Boolean).length;$('count').textContent=w+' palabras';
+  const m=w/150;$('dur').textContent=w?('≈ '+(m<1?Math.max(1,Math.round(m*60))+' s':Math.round(m)+' min')+' de audio'):''};
+$('txtFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  let t=await f.text();if(/\.srt$/i.test(f.name))t=t.replace(/^\d+\s*$|^\d\d:\d\d:\d\d[,.]\d+ --> .*$/gm,'').replace(/\n{3,}/g,'\n\n').trim();
+  ttsText.value=t;store.set('hye-tts',t);updCount();toast('Texto cargado: '+f.name);e.target.value=''};
+/* Instalar como app */
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('installBtn').hidden=false});
+$('installBtn').onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBtn').hidden=true};
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if(/Edg\//.test(navigator.userAgent))$('edgeTip').hidden=true;
 ttsText.addEventListener('input',()=>{store.set('hye-tts',ttsText.value);updCount()});updCount();
 
 let voices=[];
@@ -510,12 +583,38 @@ else{
 $('model').value=store.get('hye-model','Xenova/whisper-base');
 $('model').onchange=()=>store.set('hye-model',$('model').value);
 let tfLib=null;const asrCache={};
+const fileIn=$('file'),drop=$('drop');
+const showName=()=>{const f=fileIn.files[0];$('fileName').textContent=f?('✔ '+f.name+' · '+(f.size/1048576).toFixed(1)+' MB'):''};
+fileIn.onchange=showName;
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(!f)return;const dt=new DataTransfer();dt.items.add(f);fileIn.files=dt.files;showName()});
+let segs=[],trStop=false;
+const fmtT=(x,sep)=>{x=Math.max(0,x);const h=Math.floor(x/3600),m=Math.floor(x%3600/60),sc=Math.floor(x%60),ms=Math.round((x%1)*1000);
+  const p=(n,l=2)=>String(n).padStart(l,'0');return p(h)+':'+p(m)+':'+p(sc)+sep+p(Math.min(ms,999),3)};
+const subs=vtt=>(vtt?'WEBVTT\n\n':'')+segs.map((g,i)=>(vtt?'':(i+1)+'\n')+fmtT(g.a,vtt?'.':',')+' --> '+fmtT(g.b,vtt?'.':',')+'\n'+g.t).join('\n\n')+'\n';
+const saveFile=(txt,name,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()};
+const baseName=()=>{const f=fileIn.files[0];return f?f.name.replace(/\.[^.]+$/,''):'subtitulos'};
+$('saveSrt').onclick=()=>saveFile(subs(false),baseName()+'.srt','text/plain');
+$('saveVtt').onclick=()=>saveFile(subs(true),baseName()+'.vtt','text/vtt');
+$('trStop').onclick=()=>{trStop=true;$('trState').textContent='Parando al terminar el pedazo actual…'};
+const decode16k=async f=>{
+  const buf=await f.arrayBuffer();
+  const ac=new (window.AudioContext||window.webkitAudioContext)();
+  let ab;try{ab=await ac.decodeAudioData(buf)}finally{ac.close()}
+  const len=Math.ceil(ab.duration*16000);
+  const off=new OfflineAudioContext(1,len,16000);const src=off.createBufferSource();src.buffer=ab;src.connect(off.destination);src.start();
+  return (await off.startRendering()).getChannelData(0);
+};
 $('trBtn').onclick=async()=>{
-  const f=$('file').files[0];
-  if(!f){toast('Primero elige un audio');return}
+  const f=fileIn.files[0];
+  if(!f){toast('Primero elige un audio o video');return}
   const btn=$('trBtn'),st=$('trState'),bar=$('bar2'),fill=$('barFill2');
-  btn.disabled=true;bar.hidden=false;fill.style.width='3%';
+  btn.disabled=true;bar.hidden=false;fill.style.width='3%';trStop=false;
   try{
+    st.textContent='Leyendo el audio del archivo…';
+    let pcm;
+    try{pcm=await decode16k(f)}catch(e){throw new Error('No pude leer el sonido de ese archivo. Si es un video .mkv o .avi, pásalo a MP4 o MP3 primero.')}
     st.textContent='Cargando el motor…';
     tfLib=tfLib||await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3/+esm');
     const m=$('model').value;
@@ -528,21 +627,34 @@ $('trBtn').onclick=async()=>{
           st.textContent='Bajando el modelo: '+(l/1048576).toFixed(0)+' de '+(t/1048576).toFixed(0)+' MB (solo la primera vez)'}
       }});
     }
-    fill.style.width='100%';
-    st.textContent='Escuchando tu audio y escribiendo… esto puede tardar unos minutos si el audio es largo.';
-    const url=URL.createObjectURL(f);
     const lang=$('lang').value.split('-')[0];
-    const out=await asrCache[m](url,{language:{es:'spanish',en:'english',pt:'portuguese'}[lang]||'spanish',task:'transcribe',chunk_length_s:30,stride_length_s:5});
-    URL.revokeObjectURL(url);
-    const t=(out.text||'').trim();
-    if(!t){st.textContent='No encontré palabras en ese audio.';return}
-    sttText.value=(sttText.value.trim()?sttText.value.trim()+'\n\n':'')+t;
+    const language={es:'spanish',en:'english',pt:'portuguese'}[lang]||'spanish';
+    const SEG=30*16000,total=Math.ceil(pcm.length/SEG);segs=[];
+    $('trStop').hidden=false;fill.style.width='0%';
+    let text='';const t0=Date.now();
+    for(let i=0;i<total&&!trStop;i++){
+      const piece=pcm.subarray(i*SEG,Math.min(pcm.length,(i+1)*SEG));
+      const out=await asrCache[m](piece,{language,task:'transcribe',return_timestamps:true});
+      const off=i*30;
+      (out.chunks||[{timestamp:[0,piece.length/16000],text:out.text}]).forEach(c=>{
+        const tt=(c.text||'').trim();if(!tt)return;
+        const a=off+(c.timestamp[0]??0),b=off+(c.timestamp[1]??piece.length/16000);
+        segs.push({a,b:Math.max(b,a+0.5),t:tt});text+=(text?' ':'')+tt});
+      const done=i+1,left=(Date.now()-t0)/done*(total-done)/1000;
+      fill.style.width=Math.round(done*100/total)+'%';
+      st.textContent='Escribiendo… '+Math.round(done*100/total)+'%'+(total-done?' · faltan unos '+(left<60?Math.ceil(left)+' s':Math.ceil(left/60)+' min'):'');
+      await new Promise(r=>setTimeout(r,0));
+    }
+    text=text.replace(/\s+/g,' ').trim();
+    if(!text){st.textContent='No encontré palabras en ese archivo.';return}
+    sttText.value=(sttText.value.trim()?sttText.value.trim()+'\n\n':'')+text;
     store.set('hye-stt',sttText.value);
-    st.textContent='¡Listo! El texto está abajo. Puedes copiarlo o guardarlo.';
+    $('saveSrt').hidden=$('saveVtt').hidden=!segs.length;
+    st.textContent=(trStop?'Parado. Esto es lo que alcancé a escribir.':'¡Listo! El texto está abajo.')+' Puedes copiarlo o bajar los subtítulos .srt.';
   }catch(err){
     console.error(err);
-    st.textContent='No se pudo convertir el audio. Revisa tu internet y usa Chrome o Edge. ('+(err&&err.message||err)+')';
-  }finally{btn.disabled=false;setTimeout(()=>bar.hidden=true,800)}
+    st.textContent='No se pudo convertir: '+(err&&err.message||err);
+  }finally{btn.disabled=false;$('trStop').hidden=true;setTimeout(()=>bar.hidden=true,800)}
 };
 
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(sttText.value);toast('Texto copiado')}catch(e){sttText.select();toast('Selecciónalo y copia con Ctrl+C')}};
