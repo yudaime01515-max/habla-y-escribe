@@ -194,3 +194,12 @@ export async function synthAll(text, opts = {}, onProgress = () => { }, shouldSt
   await Promise.all(Array.from({ length: Math.min(opts.parallel || 3, chunks.length) }, worker));
   return new Blob(results, { type: 'audio/mpeg' });
 }
+
+// Lista oficial de todas las voces naturales (más de 300, en todos los idiomas)
+export async function listVoices() {
+  const url = 'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list?trustedclienttoken=' + TOKEN +
+    '&Sec-MS-GEC=' + secMsGec() + '&Sec-MS-GEC-Version=' + GEC_VERSION;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return (await r.json()).map(v => ({ id: v.ShortName, lang: v.Locale, gender: v.Gender }));
+}

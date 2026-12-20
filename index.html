@@ -148,7 +148,7 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
     <div class="rec">
       <div class="step"><em>3</em>Guárdalo en MP3</div>
       <div class="fast">
-        <label class="t">⚡ MP3 rápido con voces naturales (en minutos, no en horas)</label>
+        <label class="t">⚡ MP3 rápido con voces naturales en todos los idiomas (en minutos, no en horas)</label>
         <div class="small">Un texto de 3 horas sale en pocos minutos. Funciona en <b>Microsoft Edge</b>.</div>
         <div class="grid">
           <select id="edgeVoice" aria-label="Voz natural">
@@ -176,7 +176,6 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
             <optgroup label="EE. UU. (latino)"><option value="es-US-AlonsoNeural">Alonso · EE. UU. (latino) (hombre)</option><option value="es-US-PalomaNeural">Paloma · EE. UU. (latino) (mujer)</option></optgroup>
             <optgroup label="Guinea Ecuatorial"><option value="es-GQ-JavierNeural">Javier · Guinea Ecuatorial (hombre)</option><option value="es-GQ-TeresaNeural">Teresa · Guinea Ecuatorial (mujer)</option></optgroup>
           </select>
-          <label class="small" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="edgeAll"> Mostrar todos los idiomas</label>
           <button class="btn main" id="fastBtn">⚡ Crear MP3 rápido</button>
         </div>
         <div class="row" style="margin-top:8px"><button class="btn" id="fastStop" hidden>⏹ Parar</button></div>
@@ -383,28 +382,30 @@ $('pause').onclick=()=>{if(synth.paused){synth.resume();$('pause').textContent='
 $('stop').onclick=()=>{synth.cancel();setBtns(false);$('pause').textContent='⏸ Pausa'};
 
 /* ---------- MP3 RÁPIDO CON VOCES DE EDGE ---------- */
-/* Lista de voces: se llena sola con las voces "Online (Natural)" que trae Edge */
-const ES_FIXED=[...$('edgeVoice').innerHTML.matchAll(/value="([^"]+)"/g)].map(m=>m[1]);
-const langName=l=>{try{return new Intl.DisplayNames(['es'],{type:'language'}).of(l)}catch(e){return l}};
-const fillEdgeVoices=()=>{
-  if(!synth)return;
-  const nat=synth.getVoices().filter(v=>/Online \(Natural\)/.test(v.name));
-  if(!nat.length)return;
-  const all=$('edgeAll').checked,sel=$('edgeVoice'),keep=sel.value||store.get('hye-edgevoice','es-PE-AlexNeural');
-  const items=nat.map(v=>{const m=v.name.match(/^Microsoft (.+?) Online \(Natural\)/);if(!m)return null;
-      const id=v.lang+'-'+m[1].replace(/\s+/g,'')+'Neural';
-      return {id,who:m[1],lang:v.lang,multi:/Multilingual/.test(m[1])}}).filter(Boolean)
-    .filter(x=>all||x.lang.startsWith('es')||x.multi);
-  if(!items.length)return;
-  const groups={};
-  items.forEach(x=>{const g=x.multi?'🌎 Multilingües (también hablan español)':(x.lang.startsWith('es')?'Español · ':'')+langName(x.lang);(groups[g]=groups[g]||[]).push(x)});
-  const order=Object.keys(groups).sort((a,b)=>(b.startsWith('Español')-a.startsWith('Español'))||(b.startsWith('🌎')-a.startsWith('🌎'))||a.localeCompare(b,'es'));
-  sel.innerHTML=order.map(g=>'<optgroup label="'+g+'">'+groups[g].map(x=>'<option value="'+x.id+'">'+x.who.replace(/Multilingual/,' (multilingüe)')+' · '+x.lang+'</option>').join('')+'</optgroup>').join('');
-  sel.value=keep;if(!sel.value)sel.value=items.find(x=>x.id==='es-PE-AlexNeural')?'es-PE-AlexNeural':items[0].id;
-  $('fastState').textContent=nat.length+' voces naturales de Edge disponibles ('+items.length+' en la lista).';
+/* Lista de voces: se pide a Microsoft la lista oficial completa (todos los idiomas) */
+const langName=l=>{try{const n=new Intl.DisplayNames(['es'],{type:'language'}).of(l);return n.charAt(0).toUpperCase()+n.slice(1)}catch(e){return l}};
+const fillEdgeVoices=async()=>{
+  const sel=$('edgeVoice');
+  try{
+    const ev=await import('./edgevoz.js');
+    const list=await ev.listVoices();
+    if(!list.length)return;
+    const keep=store.get('hye-edgevoice','es-PE-AlexNeural');
+    const groups={};
+    list.forEach(v=>{
+      const multi=/Multilingual/.test(v.id);
+      const name=v.id.split('-').slice(2).join('-').replace(/Neural$/,'').replace(/Multilingual/,' (multilingüe)');
+      const g=multi?'🌎 Multilingües (hablan varios idiomas, español incluido)':(v.lang.startsWith('es-')?'🇪🇸 Español · ':'')+langName(v.lang);
+      (groups[g]=groups[g]||[]).push('<option value="'+v.id+'">'+name+' · '+(v.gender==='Female'?'mujer':'hombre')+' · '+v.lang+'</option>');
+    });
+    const rank=g=>g.startsWith('🇪🇸')?0:g.startsWith('🌎')?1:2;
+    const order=Object.keys(groups).sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b,'es'));
+    sel.innerHTML=order.map(g=>'<optgroup label="'+g+'">'+groups[g].join('')+'</optgroup>').join('');
+    sel.value=keep;if(!sel.value)sel.value='es-PE-AlexNeural';
+    $('fastState').textContent='✅ '+list.length+' voces naturales en '+order.length+' idiomas y países. Usa la velocidad y el tono de arriba.';
+  }catch(e){console.warn('No se pudo bajar la lista de voces',e)}
 };
-if(synth){synth.addEventListener('voiceschanged',fillEdgeVoices);setTimeout(fillEdgeVoices,300)}
-$('edgeAll').onchange=fillEdgeVoices;
+fillEdgeVoices();
 $('edgeVoice').value=store.get('hye-edgevoice','es-PE-AlexNeural');
 $('edgeVoice').onchange=()=>store.set('hye-edgevoice',$('edgeVoice').value);
 let fastStop=false;
