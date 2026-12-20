@@ -85,6 +85,7 @@ a.btn{text-decoration:none}
 .drop{display:block;text-align:center;padding:20px 12px;border-radius:14px;border:2px dashed #4c5fb0;background:#5b8cff10;cursor:pointer;transition:background .2s,border-color .2s}
 .drop.over{background:#9b6bff26;border-color:var(--violet)}
 .drop b{display:block;font-size:18px}
+.fast{margin:6px 0 10px;padding:14px;border-radius:14px;background:#5b8cff14;border:1px solid #5b8cff66}
 .own{margin-top:20px;padding:16px;border-radius:16px;border:1px solid #22c49388;background:linear-gradient(135deg,#22c4931a,#5b8cff14)}
 .prompter{max-height:240px;overflow:auto;margin-top:12px;padding:16px;border-radius:14px;background:#05081299;border:1px solid var(--line);font-size:22px;line-height:1.6;white-space:pre-wrap}
 .prompter .tag{display:inline-block;font-size:15px;font-weight:900;padding:1px 9px;margin:0 3px;border-radius:99px;background:#ff7a3d;color:#fff;vertical-align:middle}
@@ -145,7 +146,26 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
       <div><label class="t" for="pitch">Tono: <span id="pitchV">1.0</span></label><input type="range" id="pitch" min="0.5" max="2" step="0.1" value="1"></div>
     </div>
     <div class="rec">
-      <div class="step"><em>3</em>Guárdalo en MP3</div><label class="t">🇵🇪 Narrar y grabar en MP3 con la voz de arriba (gratis y sin límite)</label>
+      <div class="step"><em>3</em>Guárdalo en MP3</div>
+      <div class="fast">
+        <label class="t">⚡ MP3 rápido con voces naturales (en minutos, no en horas)</label>
+        <div class="small">Un texto de 3 horas sale en pocos minutos. Funciona en <b>Microsoft Edge</b>.</div>
+        <div class="grid">
+          <select id="edgeVoice" aria-label="Voz natural">
+            <optgroup label="Perú"><option value="es-PE-AlexNeural">Alex · Perú (hombre)</option><option value="es-PE-CamilaNeural">Camila · Perú (mujer)</option></optgroup>
+            <optgroup label="México"><option value="es-MX-JorgeNeural">Jorge · México (hombre)</option><option value="es-MX-DaliaNeural">Dalia · México (mujer)</option></optgroup>
+            <optgroup label="Colombia"><option value="es-CO-GonzaloNeural">Gonzalo · Colombia (hombre)</option><option value="es-CO-SalomeNeural">Salomé · Colombia (mujer)</option></optgroup>
+            <optgroup label="Argentina"><option value="es-AR-TomasNeural">Tomás · Argentina (hombre)</option><option value="es-AR-ElenaNeural">Elena · Argentina (mujer)</option></optgroup>
+            <optgroup label="España"><option value="es-ES-AlvaroNeural">Álvaro · España (hombre)</option><option value="es-ES-ElviraNeural">Elvira · España (mujer)</option></optgroup>
+            <optgroup label="EE. UU."><option value="es-US-AlonsoNeural">Alonso · EE. UU. (hombre)</option><option value="es-US-PalomaNeural">Paloma · EE. UU. (mujer)</option></optgroup>
+          </select>
+          <button class="btn main" id="fastBtn">⚡ Crear MP3 rápido</button>
+        </div>
+        <div class="row" style="margin-top:8px"><button class="btn" id="fastStop" hidden>⏹ Parar</button></div>
+        <div class="bar" id="bar4" hidden><i id="barFill4"></i></div>
+        <div class="small" id="fastState">Usa la velocidad y el tono de arriba.</div>
+      </div>
+      <div class="small" style="margin:14px 0 6px;font-weight:800">¿No te funciona el modo rápido? Usa la grabación normal (tarda lo que dura el audio):</div><label class="t">🇵🇪 Narrar y grabar en MP3 con la voz de arriba (gratis y sin límite)</label>
       <div class="small">Funciona con las voces "Online (Natural)" de <b>Microsoft Edge</b>, como <b>Alex</b> o <b>Camila (Perú)</b>. La página graba mientras la voz lee; un capítulo de 20 min tarda 20 min.</div>
       <div class="row">
         <button class="btn main" id="recBtn">⏺ Narrar y grabar MP3</button>
@@ -343,6 +363,33 @@ const noTags=t=>t.replace(/\[[^\]]{1,30}\]\s*/g,'');
 $('play').onclick=()=>speak(noTags(ttsText.value));
 $('pause').onclick=()=>{if(synth.paused){synth.resume();$('pause').textContent='⏸ Pausa'}else{synth.pause();$('pause').textContent='▶ Seguir'}};
 $('stop').onclick=()=>{synth.cancel();setBtns(false);$('pause').textContent='⏸ Pausa'};
+
+/* ---------- MP3 RÁPIDO CON VOCES DE EDGE ---------- */
+$('edgeVoice').value=store.get('hye-edgevoice','es-PE-AlexNeural');
+$('edgeVoice').onchange=()=>store.set('hye-edgevoice',$('edgeVoice').value);
+let fastStop=false;
+$('fastStop').onclick=()=>{fastStop=true;$('fastState').textContent='Parando…'};
+$('fastBtn').onclick=async()=>{
+  const text=noTags(ttsText.value).trim();
+  if(!text){toast('No hay texto');return}
+  const st=$('fastState'),bar=$('bar4'),fill=$('barFill4');
+  $('fastBtn').disabled=true;$('fastStop').hidden=false;bar.hidden=false;fill.style.width='2%';fastStop=false;
+  const t0=Date.now();
+  try{
+    const ev=await import('./edgevoz.js');
+    const pct=v=>(v>=0?'+':'')+Math.round(v)+'%';
+    const opts={voice:$('edgeVoice').value,rate:pct((+$('rate').value-1)*100),pitch:((+$('pitch').value-1)*50>=0?'+':'')+Math.round((+$('pitch').value-1)*50)+'Hz',parallel:3};
+    st.textContent='Conectando con las voces de Edge…';
+    const blob=await ev.synthAll(text,opts,(d,t)=>{fill.style.width=Math.round(d*100/t)+'%';
+      const left=(Date.now()-t0)/d*(t-d)/1000;
+      st.textContent='Creando tu audio… parte '+d+' de '+t+(t-d?' · faltan unos '+(left<60?Math.ceil(left)+' s':Math.ceil(left/60)+' min'):'')},()=>fastStop);
+    showAudio(blob,'mp3');
+    st.textContent='¡Listo en '+Math.max(1,Math.round((Date.now()-t0)/1000))+' segundos! Tu MP3 se descargó.';
+  }catch(err){
+    console.error(err);
+    st.textContent=fastStop?'Parado.':('No se pudo usar el modo rápido'+(/Edg\//.test(navigator.userAgent)?'':' (ábrelo en Microsoft Edge)')+'. Usa "Narrar y grabar MP3" de abajo. ('+(err&&err.message||err)+')');
+  }finally{$('fastBtn').disabled=false;$('fastStop').hidden=true;setTimeout(()=>bar.hidden=true,800)}
+};
 
 /* ---------- NARRAR Y GRABAR (voces de Edge, MP3 al vuelo, sin límite) ---------- */
 let recSess=null;
