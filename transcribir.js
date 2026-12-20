@@ -112,6 +112,24 @@ function localPiece(pcm, model, language, onDl) {
 }
 export function stopLocal() { if (worker) worker.postMessage({ type: 'stop' }); }
 
+/* ---------- Huella de voz (para saber qué personaje habla) ---------- */
+let spk = null, spkId = 0;
+function embedSpans(pcm, spans, onDl) {
+  spk = spk || new Worker('spk-worker.js', { type: 'module' });
+  const id = ++spkId;
+  return new Promise((ok, ko) => {
+    spk.onmessage = ({ data: m }) => {
+      if (m.type === 'download') onDl(m.loaded, m.total);
+      else if (m.id !== id) return;
+      else if (m.type === 'done') ok(m.embs);
+      else if (m.type === 'error') ko(new Error(m.message));
+    };
+    spk.onerror = () => ko(new Error('No se pudo iniciar el reconocedor de personajes'));
+    spk.postMessage({ type: 'embed', id, pcm: pcm.slice(), spans });
+  });
+}
+const rmsOf = (pcm, a, b, sr = 16000) => { const s = Math.max(0, Math.floor(a * sr)), e = Math.min(pcm.length, Math.floor(b * sr)); let t = 0; for (let i = s; i < e; i++) t += pcm[i] * pcm[i]; return e > s ? Math.sqrt(t / (e - s)) : 0; };
+
 /* ---------- Todo junto ---------- */
 // opts: { engine:'groq'|'local', model, language (nombre whisper), langCode, key, onStatus(texto,%), shouldStop(), onPiece(segsNuevos) }
 export async function transcribe(file, opts) {
@@ -133,7 +151,14 @@ export async function transcribe(file, opts) {
     } else {
       segs = await localPiece(pcm, opts.model, opts.language, (l, t, dev) => st('Bajando el reconocimiento de voz' + (dev === 'webgpu' ? ' (con tu tarjeta de video)' : '') + ': ' + (l / 1048576).toFixed(0) + ' de ' + (t / 1048576).toFixed(0) + ' MB (solo la primera vez)', Math.round(l * 100 / t)));
     }
-    segs.forEach(s => { s.f0 = pitchOf(pcm, s.a, s.b); s.a += start; s.b = Math.min(s.b + start, total); });
+    segs.forEach(s => { s.f0 = pitchOf(pcm, s.a, s.b); s.rms = rmsOf(pcm, s.a, s.b); });
+    if (opts.speakers && segs.length) {
+      try {
+        const embs = await embedSpans(pcm, segs.map(s => [s.a, s.b]), (l, t) => st('Bajando el reconocedor de personajes: ' + (l / 1048576).toFixed(0) + ' de ' + (t / 1048576).toFixed(0) + ' MB (solo la primera vez)', null));
+        segs.forEach((s, k) => s.emb = embs[k]);
+      } catch (e) { console.warn('Sin personajes', e); }
+    }
+    segs.forEach(s => { s.a += start; s.b = Math.min(s.b + start, total); });
     return segs;
   };
   // Groq: 2 capítulos a la vez. Local: de uno en uno (tu PC trabaja con uno).

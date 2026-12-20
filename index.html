@@ -57,6 +57,11 @@ background:radial-gradient(900px 500px at 10% -10%,#26307a55,transparent 60%),ra
 .dubtable .orig{color:var(--soft);font-size:14px;margin-bottom:4px}
 .dubtable textarea{min-height:56px;font-size:16px;padding:8px}
 .dubtable select{min-height:38px;padding:6px;font-size:14px;width:auto}
+.charrow{display:grid;grid-template-columns:auto 1fr 1.3fr auto;gap:8px;align-items:center;padding:8px;border-radius:12px;background:#0b102088;border:1px solid var(--line);margin-bottom:6px}
+.charrow input{width:100%;font:inherit;font-size:15px;padding:8px;border-radius:10px;border:2px solid var(--line);background:#0b1020;color:var(--ink)}
+.charrow select{min-height:38px;padding:6px;font-size:14px}
+.charrow .btn{min-height:38px;padding:6px 12px}
+@media (max-width:560px){.charrow{grid-template-columns:auto 1fr}.charrow select{grid-column:1/-1}}
 .dubwrap{max-height:520px;overflow:auto;margin-top:10px;border-radius:12px}
 .tab[aria-selected=true]{background:var(--grad);color:#fff;box-shadow:0 6px 18px #5b8cff44}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;backdrop-filter:blur(10px);box-shadow:0 20px 50px #0006}
@@ -325,8 +330,10 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
       </div>
     <div class="step" style="margin-top:18px"><em>2</em>Elige las voces en español</div>
     <div class="grid">
-      <div><label class="t" for="dubMale">👨 Voz para los hombres</label><select id="dubMale"></select></div>
-      <div><label class="t" for="dubFemale">👩 Voz para las mujeres</label><select id="dubFemale"></select></div>
+      <div style="grid-column:1/-1"><label style="display:flex;gap:10px;align-items:center;font-weight:800;cursor:pointer"><input type="checkbox" id="dubChars" checked style="width:22px;height:22px;accent-color:var(--violet)"> 🎭 Una voz distinta para cada personaje (como en las apps de microdramas)</label>
+        <div class="small">La página reconoce quién habla y le da su propia voz. Si lo desmarcas, todos los hombres usan una voz y todas las mujeres otra.</div></div>
+      <div><label class="t" for="dubMale">👨 Voz principal de hombre</label><select id="dubMale"></select></div>
+      <div><label class="t" for="dubFemale">👩 Voz principal de mujer</label><select id="dubFemale"></select></div>
     </div>
     <div class="grid">
       <div><label class="t" for="dubBg">Sonido original de fondo: <span id="dubBgV">0% (se quita)</span></label><input type="range" id="dubBg" min="0" max="60" step="5" value="0"><div class="small">En 0% el audio original desaparece y solo queda la voz en español.</div></div>
@@ -336,7 +343,13 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
     <div class="small" id="dubState">Primero se escribe lo que dicen, luego se traduce. Podrás revisar y corregir cada frase antes de crear el doblaje.</div>
     <div id="dubReview" hidden>
       <div class="step" style="margin-top:18px"><em>3</em>Revisa la traducción</div>
-      <div class="small">Corrige lo que quieras. En cada frase puedes cambiar si la dice un hombre o una mujer.</div>
+      <div id="dubCharsBox" hidden>
+        <div class="small" style="margin:6px 0 8px">🎭 <b>Personajes encontrados.</b> Toca ▶ para escuchar cómo habla cada uno en el original, ponle nombre y elige su voz. Si dos son el mismo personaje, dales la misma voz.</div>
+        <div id="dubCharList"></div>
+        <label class="t" for="dubSep" style="margin-top:8px">¿Juntó a personajes distintos o separó a uno en varios? <span class="small">Mueve y se vuelve a repartir:</span></label>
+        <div style="display:flex;gap:10px;align-items:center"><span class="small">Juntar más</span><input type="range" id="dubSep" min="40" max="70" step="1" value="55" style="flex:1"><span class="small">Separar más</span></div>
+      </div>
+      <div class="small" style="margin-top:10px">Corrige lo que quieras. En cada frase puedes cambiar quién la dice.</div>
       <div class="dubwrap"><table class="dubtable" id="dubTable"></table></div>
       <div class="row"><button class="btn main" id="dubMake">🎬 2. Crear video doblado</button></div>
       <div class="bar" id="dubBar2" hidden><i id="dubFill2"></i></div>

@@ -2,12 +2,13 @@
 // Trabaja por capítulos de 10 minutos y al final los une en un solo video.
 import { synthChunk, listVoices } from './edgevoz.js';
 import { transcribe, stopLocal, getFFmpeg, mountFile, audioPiece, decodeMp3 } from './transcribir.js';
+import { clusterSpeakers } from './speakers.js';
 
 const $ = id => document.getElementById(id);
 const toast = m => { const t = $('toast'); if (!t) return; t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); };
 const WHISPER_LANG = { zh: 'chinese', en: 'english', ja: 'japanese', ko: 'korean', pt: 'portuguese', fr: 'french', de: 'german', it: 'italian', ru: 'russian', ar: 'arabic', hi: 'hindi', tr: 'turkish', id: 'indonesian', vi: 'vietnamese', th: 'thai', nl: 'dutch' };
 const RATE = 24000, BLOCK = 600;
-let segs = [], total = 0, videoFile = null, stopFlag = false;
+let segs = [], total = 0, videoFile = null, stopFlag = false, chars = [], allVoices = [];
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
 
 /* ---------- Motor: ⚡ Turbo (Groq) o 💻 en tu PC ---------- */
@@ -35,12 +36,14 @@ const FALLBACK = [['es-PE-AlexNeural', 'Male'], ['es-MX-JorgeNeural', 'Male'], [
 const country = l => { try { return new Intl.DisplayNames(['es'], { type: 'region' }).of(l.split('-')[1]); } catch (e) { return l; } };
 function fillVoices(list) {
   const es = list.filter(v => v.lang.startsWith('es-') || /Multilingual/.test(v.id));
+  allVoices = es;
   const opt = v => `<option value="${v.id}">${v.id.split('-').slice(2).join('-').replace(/Neural$/, '').replace(/Multilingual/, ' (multilingüe)')} · ${/Multilingual/.test(v.id) ? 'multilingüe' : country(v.lang)}</option>`;
   $('dubMale').innerHTML = es.filter(v => v.gender === 'Male').map(opt).join('');
   $('dubFemale').innerHTML = es.filter(v => v.gender === 'Female').map(opt).join('');
   $('dubMale').value = store.get('hye-dub-m', 'es-PE-AlexNeural'); if (!$('dubMale').value) $('dubMale').selectedIndex = 0;
   $('dubFemale').value = store.get('hye-dub-f', 'es-PE-CamilaNeural'); if (!$('dubFemale').value) $('dubFemale').selectedIndex = 0;
 }
+const vLabel = v => v.id.split('-').slice(2).join('-').replace(/Neural$/, '').replace(/Multilingual/, ' (multilingüe)') + ' · ' + (/Multilingual/.test(v.id) ? 'multilingüe' : country(v.lang)) + (v.gender === 'Female' ? ' 👩' : ' 👨');
 fillVoices(FALLBACK);
 listVoices().then(fillVoices).catch(() => { });
 $('dubMale').onchange = () => store.set('hye-dub-m', $('dubMale').value);
@@ -89,7 +92,7 @@ $('dubGo').onclick = async () => {
     // Mientras escucha el capítulo siguiente, va traduciendo el anterior
     const translateSegs = async list => { for (const g of list) { if (stopFlag) return; g.es = (await translator.translate(g.t)).trim(); g.who = g.f0 > 165 ? 'F' : 'M'; } };
     const res = await transcribe(videoFile, {
-      ...eng, language: WHISPER_LANG[from], langCode: from,
+      ...eng, language: WHISPER_LANG[from], langCode: from, speakers: $('dubChars').checked,
       onStatus: (t, p) => { st.textContent = t; bar('dubBar', p); },
       shouldStop: () => stopFlag,
       onPiece: list => trQueue.push(translateSegs(list))
@@ -99,6 +102,7 @@ $('dubGo').onclick = async () => {
     await Promise.all(trQueue);
     segs = res.segs;
     if (!segs.length) { st.textContent = stopFlag ? 'Parado.' : 'No encontré voces en ese video.'; return; }
+    makeChars();
     renderTable();
     $('dubReview').hidden = false;
     st.textContent = (stopFlag ? 'Parado. ' : '¡Listo! ') + segs.length + ' frases traducidas (' + Math.max(1, Math.round(total / 60)) + ' min de video). Revísalas abajo y luego crea el video doblado.';
@@ -109,20 +113,90 @@ $('dubGo').onclick = async () => {
   } finally { $('dubGo').disabled = false; $('dubStop').hidden = true; setTimeout(() => $('dubBar').hidden = true, 800); }
 };
 
+/* ---------- Personajes ---------- */
+const PREF = {
+  M: ['es-PE-AlexNeural', 'es-MX-JorgeNeural', 'es-CO-GonzaloNeural', 'es-AR-TomasNeural', 'es-CL-LorenzoNeural', 'es-ES-AlvaroNeural', 'es-US-AlonsoNeural', 'es-VE-SebastianNeural', 'es-UY-MateoNeural', 'es-BO-MarceloNeural', 'es-CR-JuanNeural', 'es-DO-EmilioNeural'],
+  F: ['es-PE-CamilaNeural', 'es-CL-CatalinaNeural', 'es-MX-DaliaNeural', 'es-CO-SalomeNeural', 'es-AR-ElenaNeural', 'es-ES-ElviraNeural', 'es-US-PalomaNeural', 'es-VE-PaolaNeural', 'es-UY-ValentinaNeural', 'es-BO-SofiaNeural', 'es-CR-MariaNeural', 'es-DO-RamonaNeural']
+};
+function makeChars() {
+  const useChars = $('dubChars').checked && segs.some(g => g.emb);
+  $('dubCharsBox').hidden = !useChars;
+  if (!useChars) { chars = []; return; }
+  const found = clusterSpeakers(segs, +$('dubSep').value / 100);
+  const used = { M: [$('dubMale').value], F: [$('dubFemale').value] };
+  const pool = g => { const have = new Set(allVoices.map(v => v.id)); return [...used[g], ...PREF[g].filter(x => have.has(x) || !allVoices.length), ...allVoices.filter(v => v.gender === (g === 'F' ? 'Female' : 'Male')).map(v => v.id)]; };
+  const old = chars, out = [], taken = new Set();
+  found.forEach((c, i) => {
+    const prev = old[i], g = c.gender, p = pool(g);
+    const voice = (prev && prev.gender === g && prev.voice && !taken.has(prev.voice) && prev.voice) || p.find(v => !taken.has(v)) || p[0];
+    taken.add(voice);
+    const name = (prev && prev.name && !/^Personaje \d+$/.test(prev.name)) ? prev.name : 'Personaje ' + (i + 1);
+    out.push({ ...c, voice, name });
+  });
+  chars = out;
+  segs.forEach(g => g.who = chars[g.spk] ? chars[g.spk].gender : g.who);
+  renderChars();
+}
+function renderChars() {
+  const opts = sel => allVoices.map(v => `<option value="${v.id}"${v.id === sel ? ' selected' : ''}>${vLabel(v)}</option>`).join('');
+  $('dubCharList').innerHTML = chars.map((c, i) => `<div class="charrow">
+    <button class="btn" data-play="${i}" title="Escuchar">▶</button>
+    <input data-name="${i}" value="${esc(c.name)}" aria-label="Nombre del personaje ${i + 1}">
+    <select data-voice="${i}" aria-label="Voz de ${esc(c.name)}">${opts(c.voice)}</select>
+    <span class="small">${c.gender === 'F' ? '👩' : '👨'} ${c.lines} frases · ${Math.round(c.time / 60) || '<1'} min</span></div>`).join('');
+  $('dubCharList').querySelectorAll('[data-name]').forEach(x => x.oninput = () => { chars[+x.dataset.name].name = x.value; refreshWhoSelects(); });
+  $('dubCharList').querySelectorAll('[data-voice]').forEach(x => x.onchange = () => chars[+x.dataset.voice].voice = x.value);
+  $('dubCharList').querySelectorAll('[data-play]').forEach(b => b.onclick = () => playSample(chars[+b.dataset.play].sample, b));
+}
+let sampleAudio = null;
+async function playSample(i, btn) {
+  try {
+    btn.textContent = '…';
+    const ff = await getFFmpeg(); const path = await mountFile(ff, videoFile);
+    const g = segs[i], bytes = await audioPiece(ff, path, g.a, Math.min(8, g.b - g.a + 0.2), 24000, '64k');
+    if (sampleAudio) sampleAudio.pause();
+    sampleAudio = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' })));
+    sampleAudio.onended = () => btn.textContent = '▶';
+    await sampleAudio.play(); btn.textContent = '⏸';
+  } catch (e) { btn.textContent = '▶'; toast('No se pudo reproducir la muestra'); }
+}
+$('dubSep').onchange = () => { if (!segs.length) return; makeChars(); renderTable(); toast('Personajes repartidos de nuevo: ' + chars.length); };
+function whoOptions(g) {
+  if (chars.length) return chars.map((c, k) => `<option value="${k}"${g.spk === k ? ' selected' : ''}>${c.gender === 'F' ? '👩' : '👨'} ${esc(c.name)}</option>`).join('');
+  return `<option value="M"${g.who === 'M' ? ' selected' : ''}>👨 Hombre</option><option value="F"${g.who === 'F' ? ' selected' : ''}>👩 Mujer</option>`;
+}
+function refreshWhoSelects() { $('dubTable').querySelectorAll('select').forEach(s => { const g = segs[+s.dataset.w]; s.innerHTML = whoOptions(g); }); }
+
 function renderTable() {
   const MAX = 400; // con videos muy largos se muestran las primeras frases para no trabar la página
   const rows = segs.slice(0, MAX).map((g, i) => `<tr>
     <td class="tm">${fmt(g.a).slice(0, 8)}</td>
     <td style="width:100%"><div class="orig">${esc(g.t)}</div><textarea data-i="${i}" aria-label="Traducción ${i + 1}">${esc(g.es || '')}</textarea></td>
-    <td><select data-w="${i}" aria-label="Quién habla"><option value="M"${g.who === 'M' ? ' selected' : ''}>👨 Hombre</option><option value="F"${g.who === 'F' ? ' selected' : ''}>👩 Mujer</option></select></td></tr>`).join('');
+    <td><select data-w="${i}" aria-label="Quién habla">${whoOptions(g)}</select></td></tr>`).join('');
   $('dubTable').innerHTML = rows + (segs.length > MAX ? `<tr><td colspan="3" class="small">… y ${segs.length - MAX} frases más (se doblan igual; aquí solo se muestran las primeras ${MAX} para que la página no se trabe).</td></tr>` : '');
   $('dubTable').querySelectorAll('textarea').forEach(t => t.oninput = () => segs[+t.dataset.i].es = t.value);
-  $('dubTable').querySelectorAll('select').forEach(s => s.onchange = () => segs[+s.dataset.w].who = s.value);
+  $('dubTable').querySelectorAll('select').forEach(s => s.onchange = () => { const g = segs[+s.dataset.w]; if (chars.length) { g.spk = +s.value; g.who = chars[g.spk].gender; } else g.who = s.value; });
 }
 
 /* ---------- Paso 2: doblar por capítulos y unir ---------- */
-async function clipFor(text, voice, rate) {
-  const blob = await synthChunk(text, { voice, rate: (rate >= 0 ? '+' : '') + rate + '%' });
+const sg = (n, u) => (n >= 0 ? '+' : '') + Math.round(n) + u;
+// Intensidad: imita si en el original gritan, susurran, preguntan o exclaman
+function feel(g) {
+  let rate = 0, pitch = 0, vol = 0;
+  const med = g._med || 0;
+  if (med && g.rms) {
+    const r = g.rms / med;
+    if (r > 1.6) { rate += 7; pitch += 4; vol += 25; } else if (r > 1.25) { rate += 3; pitch += 2; vol += 10; }
+    else if (r < 0.55) { rate -= 6; pitch -= 2; vol -= 20; } else if (r < 0.75) { rate -= 3; vol -= 8; }
+  }
+  const t = (g.es || '').trim();
+  if (/[!¡]/.test(t)) { rate += 4; pitch += 3; vol += 10; }
+  if (/\?\s*$/.test(t)) pitch += 3;
+  if (/(\.\.\.|…)\s*$/.test(t)) rate -= 5;
+  return { rate, pitch, vol };
+}
+async function clipFor(text, voice, rate, fe = { pitch: 0, vol: 0 }) {
+  const blob = await synthChunk(text, { voice, rate: sg(rate, '%'), pitch: sg(fe.pitch, 'Hz'), volume: sg(Math.max(-50, Math.min(50, fe.vol)), '%') });
   return new OfflineAudioContext(1, 1, RATE).decodeAudioData(await blob.arrayBuffer());
 }
 function wavBytes(samples, rate) {
@@ -141,6 +215,10 @@ $('dubMake').onclick = async () => {
   const st = $('dubState2'), male = $('dubMale').value, female = $('dubFemale').value, bgv = +$('dubBg').value / 100;
   $('dubMake').disabled = true; $('dubDl').hidden = true; $('dubVideo').hidden = true; stopFlag = false;
   const nB = Math.ceil(total / BLOCK), clips = new Array(segs.length), aac = [];
+  // volumen típico de cada personaje, para saber cuándo grita o susurra
+  const groups = {}; segs.forEach(g => { const k = chars.length ? 'c' + g.spk : g.who; (groups[k] = groups[k] || []).push(g.rms || 0); });
+  const meds = {}; for (const k in groups) { const a = groups[k].filter(Boolean).sort((x, y) => x - y); meds[k] = a.length ? a[Math.floor(a.length / 2)] : 0; }
+  segs.forEach(g => g._med = meds[chars.length ? 'c' + g.spk : g.who]);
   let failed = 0, made = 0;
   try {
     const ff = await getFFmpeg(t => st.textContent = t);
@@ -154,10 +232,11 @@ $('dubMake').onclick = async () => {
         while (next < idx.length && !stopFlag) {
           const i = idx[next++], g = segs[i], text = (g.es || '').trim();
           if (text) {
-            const slot = Math.max(0.6, (i + 1 < segs.length ? segs[i + 1].a : total) - g.a), voice = g.who === 'F' ? female : male;
+            const slot = Math.max(0.6, (i + 1 < segs.length ? segs[i + 1].a : total) - g.a);
+            const voice = chars.length && chars[g.spk] ? chars[g.spk].voice : (g.who === 'F' ? female : male), fe = feel(g);
             try {
-              let c = await clipFor(text, voice, 0);
-              if (c.duration > slot * 1.05) c = await clipFor(text, voice, Math.min(60, Math.ceil((c.duration / slot - 1) * 100) + 5));
+              let c = await clipFor(text, voice, fe.rate, fe);
+              if (c.duration > slot * 1.05) c = await clipFor(text, voice, Math.min(60, Math.max(fe.rate, Math.ceil((c.duration / slot - 1) * 100) + 5)), fe);
               clips[i] = c;
             } catch (e) { failed++; if (!made && failed >= 3) throw new Error('voces'); }
           }
@@ -190,7 +269,7 @@ $('dubMake').onclick = async () => {
     }
     if (stopFlag) { st.textContent = 'Parado.'; return; }
     // 3) Unir todos los capítulos + subtítulos
-    const srt = segs.map((g, i) => (i + 1) + '\n' + fmt(g.a) + ' --> ' + fmt(g.b) + '\n' + (g.es || '').trim()).join('\n\n') + '\n';
+    const srt = segs.map((g, i) => (i + 1) + '\n' + fmt(g.a) + ' --> ' + fmt(g.b) + '\n' + (chars.length && chars[g.spk] && !/^Personaje /.test(chars[g.spk].name) ? '(' + chars[g.spk].name + ') ' : '') + (g.es || '').trim()).join('\n\n') + '\n';
     const base = (videoFile.name.replace(/\.[^.]+$/, '') || 'video') + ' - español';
     link('dubSrt', new Blob([srt], { type: 'text/plain' }), base + '.srt');
     const dubAac = new Blob(aac, { type: 'audio/aac' });
