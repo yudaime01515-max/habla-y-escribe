@@ -705,7 +705,6 @@ const saveFile=(txt,name,type)=>{const a=document.createElement('a');a.href=URL.
 const baseName=()=>{const f=fileIn.files[0];return f?f.name.replace(/\.[^.]+$/,''):'subtitulos'};
 $('saveSrt').onclick=()=>saveFile(subs(false),baseName()+'.srt','text/plain');
 $('saveVtt').onclick=()=>saveFile(subs(true),baseName()+'.vtt','text/vtt');
-$('trStop').onclick=()=>{trStop=true;$('trState').textContent='Parando al terminar el pedazo actual…'};
 const decode16k=async f=>{
   const buf=await f.arrayBuffer();
   const ac=new (window.AudioContext||window.webkitAudioContext)();
@@ -714,55 +713,46 @@ const decode16k=async f=>{
   const off=new OfflineAudioContext(1,len,16000);const src=off.createBufferSource();src.buffer=ab;src.connect(off.destination);src.start();
   return (await off.startRendering()).getChannelData(0);
 };
+let asrWorker=null;
+const getWorker=()=>asrWorker||(asrWorker=new Worker('asr-worker.js',{type:'module'}));
+$('trStop').onclick=()=>{trStop=true;if(asrWorker)asrWorker.postMessage({type:'stop'});$('trState').textContent='Parando al terminar el pedazo actual…'};
 $('trBtn').onclick=async()=>{
   const f=fileIn.files[0];
   if(!f){toast('Primero elige un audio o video');return}
   const btn=$('trBtn'),st=$('trState'),bar=$('bar2'),fill=$('barFill2');
   btn.disabled=true;bar.hidden=false;fill.style.width='3%';trStop=false;
-  try{
-    st.textContent='Leyendo el audio del archivo…';
-    let pcm;
-    try{pcm=await decode16k(f)}catch(e){throw new Error('No pude leer el sonido de ese archivo. Si es un video .mkv o .avi, pásalo a MP4 o MP3 primero.')}
-    st.textContent='Cargando el motor…';
-    tfLib=tfLib||await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3/+esm');
-    const m=$('model').value;
-    if(!asrCache[m]){
-      const files={};
-      asrCache[m]=await tfLib.pipeline('automatic-speech-recognition',m,{progress_callback:p=>{
-        if(p.status==='progress'&&p.total){files[p.file]=[p.loaded,p.total];
-          let l=0,t=0;for(const k in files){l+=files[k][0];t+=files[k][1]}
-          fill.style.width=Math.round(l*100/t)+'%';
-          st.textContent='Bajando el modelo: '+(l/1048576).toFixed(0)+' de '+(t/1048576).toFixed(0)+' MB (solo la primera vez)'}
-      }});
-    }
-    const lang=$('lang').value.split('-')[0];
-    const language={es:'spanish',en:'english',pt:'portuguese'}[lang]||'spanish';
-    const SEG=30*16000,total=Math.ceil(pcm.length/SEG);segs=[];
-    $('trStop').hidden=false;fill.style.width='0%';
-    let text='';const t0=Date.now();
-    for(let i=0;i<total&&!trStop;i++){
-      const piece=pcm.subarray(i*SEG,Math.min(pcm.length,(i+1)*SEG));
-      const out=await asrCache[m](piece,{language,task:'transcribe',return_timestamps:true});
-      const off=i*30;
-      (out.chunks||[{timestamp:[0,piece.length/16000],text:out.text}]).forEach(c=>{
-        const tt=(c.text||'').trim();if(!tt)return;
-        const a=off+(c.timestamp[0]??0),b=off+(c.timestamp[1]??piece.length/16000);
-        segs.push({a,b:Math.max(b,a+0.5),t:tt});text+=(text?' ':'')+tt});
-      const done=i+1,left=(Date.now()-t0)/done*(total-done)/1000;
-      fill.style.width=Math.round(done*100/total)+'%';
-      st.textContent='Escribiendo… '+Math.round(done*100/total)+'%'+(total-done?' · faltan unos '+(left<60?Math.ceil(left)+' s':Math.ceil(left/60)+' min'):'');
-      await new Promise(r=>setTimeout(r,0));
-    }
-    text=text.replace(/\s+/g,' ').trim();
-    if(!text){st.textContent='No encontré palabras en ese archivo.';return}
-    sttText.value=(sttText.value.trim()?sttText.value.trim()+'\n\n':'')+text;
-    store.set('hye-stt',sttText.value);
-    $('saveSrt').hidden=$('saveVtt').hidden=!segs.length;
-    st.textContent=(trStop?'Parado. Esto es lo que alcancé a escribir.':'¡Listo! El texto está abajo.')+' Puedes copiarlo o bajar los subtítulos .srt.';
-  }catch(err){
-    console.error(err);
-    st.textContent='No se pudo convertir: '+(err&&err.message||err);
-  }finally{btn.disabled=false;$('trStop').hidden=true;setTimeout(()=>bar.hidden=true,800)}
+  const finish=()=>{btn.disabled=false;$('trStop').hidden=true;setTimeout(()=>bar.hidden=true,800)};
+  let pcm;
+  try{st.textContent='Leyendo el audio del archivo…';pcm=await decode16k(f)}
+  catch(e){st.textContent='No pude leer el sonido de ese archivo. Si es un video .mkv o .avi, pásalo a MP4 o MP3 primero.';finish();return}
+  const lang=$('lang').value.split('-')[0];
+  const language={es:'spanish',en:'english',pt:'portuguese'}[lang]||'spanish';
+  segs=[];let text='';const t0=Date.now();
+  const w=getWorker();
+  st.textContent='Cargando el motor… puedes seguir usando "Texto a voz" mientras tanto.';
+  w.onmessage=({data:m})=>{
+    if(m.type==='download'){fill.style.width=Math.round(m.loaded*100/m.total)+'%';
+      st.textContent='Bajando el modelo: '+(m.loaded/1048576).toFixed(0)+' de '+(m.total/1048576).toFixed(0)+' MB (solo la primera vez)'}
+    else if(m.type==='start'){$('trStop').hidden=false;fill.style.width='0%'}
+    else if(m.type==='chunk'){
+      m.segs.forEach(g=>{segs.push(g);text+=(text?' ':'')+g.t});
+      const left=(Date.now()-t0)/m.done*(m.total-m.done)/1000;
+      fill.style.width=Math.round(m.done*100/m.total)+'%';
+      st.textContent='Escribiendo… '+Math.round(m.done*100/m.total)+'%'+(m.total-m.done?' · faltan unos '+(left<60?Math.ceil(left)+' s':Math.ceil(left/60)+' min'):'')+' · puedes usar "Texto a voz" mientras tanto';}
+    else if(m.type==='end'){
+      text=text.replace(/\s+/g,' ').trim();
+      if(!text){st.textContent='No encontré palabras en ese archivo.';finish();return}
+      sttText.value=(sttText.value.trim()?sttText.value.trim()+'\n\n':'')+text;
+      store.set('hye-stt',sttText.value);
+      $('saveSrt').hidden=$('saveVtt').hidden=!segs.length;
+      st.textContent=(m.stopped?'Parado. Esto es lo que alcancé a escribir.':'¡Listo! El texto está en "Voz a texto".')+' Puedes copiarlo o bajar los subtítulos .srt.';
+      if(document.querySelector('#tab-tts[aria-selected=true]'))toast('✅ Tu transcripción está lista en "Voz a texto"');
+      finish()}
+    else if(m.type==='error'){console.error(m.message);st.textContent='No se pudo convertir: '+m.message;finish()}
+  };
+  w.onerror=e=>{console.error(e);st.textContent='No se pudo iniciar el motor. Recarga la página e inténtalo otra vez.';finish()};
+  const copy=new Float32Array(pcm);
+  w.postMessage({type:'run',model:$('model').value,language,pcm:copy},[copy.buffer]);
 };
 
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(sttText.value);toast('Texto copiado')}catch(e){sttText.select();toast('Selecciónalo y copia con Ctrl+C')}};
