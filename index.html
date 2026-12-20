@@ -48,8 +48,16 @@ background:radial-gradient(900px 500px at 10% -10%,#26307a55,transparent 60%),ra
 .badges span{font-size:14px;font-weight:800;padding:6px 12px;border-radius:99px;background:#ffffff10;border:1px solid var(--line)}
 .edge{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:16px;margin-bottom:16px;background:linear-gradient(135deg,#1d3a8a55,#5b2a8a44);border:1px solid #4c5fb0}
 .edge b{color:#fff}.edge .small{color:#cdd6f6}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px;margin-bottom:16px;position:sticky;top:8px;z-index:5;backdrop-filter:blur(10px)}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px;margin-bottom:16px;position:sticky;top:8px;z-index:5;backdrop-filter:blur(10px)}
 .tab{font:inherit;font-weight:800;border:0;border-radius:13px;padding:13px 8px;background:transparent;color:var(--soft);cursor:pointer;min-height:50px}
+@media (max-width:520px){.tab{font-size:14px;padding:10px 4px}}
+.dubtable{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+.dubtable td{border-top:1px solid var(--line);padding:8px 6px;vertical-align:top}
+.dubtable .tm{color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums;font-size:13px}
+.dubtable .orig{color:var(--soft);font-size:14px;margin-bottom:4px}
+.dubtable textarea{min-height:56px;font-size:16px;padding:8px}
+.dubtable select{min-height:38px;padding:6px;font-size:14px;width:auto}
+.dubwrap{max-height:520px;overflow:auto;margin-top:10px;border-radius:12px}
 .tab[aria-selected=true]{background:var(--grad);color:#fff;box-shadow:0 6px 18px #5b8cff44}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;backdrop-filter:blur(10px);box-shadow:0 20px 50px #0006}
 .panel[hidden]{display:none}
@@ -126,6 +134,7 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tab-tts" aria-selected="true">🔊 Texto a voz</button>
     <button class="tab" role="tab" id="tab-stt" aria-selected="false">🎤 Voz a texto</button>
+    <button class="tab" role="tab" id="tab-dub" aria-selected="false">🌎 Traducir video</button>
   </div>
 
   <!-- TEXTO A VOZ -->
@@ -290,6 +299,47 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
     <p class="note" id="sttNote" hidden></p>
   </section>
 
+  <!-- TRADUCIR VIDEO -->
+  <section class="panel" id="p-dub" hidden>
+    <div class="step"><em>1</em>Sube tu video</div>
+    <div class="small" style="margin-bottom:10px">Sube un video en inglés, chino, japonés, coreano u otro idioma. Te lo devolvemos doblado al español, con voz de hombre o de mujer según quién hable, y con subtítulos. Funciona mejor en <b>Microsoft Edge</b> en una computadora.</div>
+    <label class="drop" id="dubDrop" for="dubFile"><b>Arrastra aquí tu video</b><span class="small">o toca para elegirlo · MP4, MOV, WEBM</span><div id="dubName" class="small" style="margin-top:6px;color:#fff"></div></label>
+    <input type="file" id="dubFile" accept="video/*,.mp4,.mov,.webm,.mkv">
+    <div class="grid">
+      <div><label class="t" for="dubFrom">Idioma del video</label>
+        <select id="dubFrom">
+          <option value="en">Inglés</option><option value="zh">Chino</option><option value="ja">Japonés</option><option value="ko">Coreano</option>
+          <option value="pt">Portugués</option><option value="fr">Francés</option><option value="de">Alemán</option><option value="it">Italiano</option>
+          <option value="ru">Ruso</option><option value="ar">Árabe</option><option value="hi">Hindi</option><option value="tr">Turco</option>
+          <option value="id">Indonesio</option><option value="vi">Vietnamita</option><option value="th">Tailandés</option><option value="nl">Neerlandés</option>
+        </select></div>
+      <div><label class="t" for="dubModel">Calidad del reconocimiento</label>
+        <select id="dubModel"><option value="Xenova/whisper-base">Rápido (baja unos 80 MB)</option><option value="Xenova/whisper-small">Más exacto (unos 250 MB, más lento)</option></select></div>
+    </div>
+    <div class="step" style="margin-top:18px"><em>2</em>Elige las voces en español</div>
+    <div class="grid">
+      <div><label class="t" for="dubMale">👨 Voz para los hombres</label><select id="dubMale"></select></div>
+      <div><label class="t" for="dubFemale">👩 Voz para las mujeres</label><select id="dubFemale"></select></div>
+    </div>
+    <div class="grid">
+      <div><label class="t" for="dubBg">Volumen del audio original de fondo: <span id="dubBgV">15%</span></label><input type="range" id="dubBg" min="0" max="60" step="5" value="15"></div>
+    </div>
+    <div class="row"><button class="btn main" id="dubGo">🌎 1. Traducir</button><button class="btn" id="dubStop" hidden>⏹ Parar</button></div>
+    <div class="bar" id="dubBar" hidden><i id="dubFill"></i></div>
+    <div class="small" id="dubState">Primero se escribe lo que dicen, luego se traduce. Podrás revisar y corregir cada frase antes de crear el doblaje.</div>
+    <div id="dubReview" hidden>
+      <div class="step" style="margin-top:18px"><em>3</em>Revisa la traducción</div>
+      <div class="small">Corrige lo que quieras. En cada frase puedes cambiar si la dice un hombre o una mujer.</div>
+      <div class="dubwrap"><table class="dubtable" id="dubTable"></table></div>
+      <div class="row"><button class="btn main" id="dubMake">🎬 2. Crear video doblado</button></div>
+      <div class="bar" id="dubBar2" hidden><i id="dubFill2"></i></div>
+      <div class="small" id="dubState2"></div>
+      <video id="dubVideo" controls hidden style="width:100%;margin-top:12px;border-radius:12px;background:#000"></video>
+      <div class="row" id="dubDl" hidden><a class="btn main" id="dubMp4">💾 Descargar video (MP4)</a><a class="btn" id="dubSrt">🎬 Subtítulos .srt</a><a class="btn" id="dubMp3">🎧 Solo el audio (MP3)</a></div>
+    </div>
+    <div class="note">⚠️ Usa esta herramienta con tus propios videos o con permiso del autor. Subir videos ajenos traducidos puede traer reclamos por derechos de autor.</div>
+  </section>
+
   <section class="faq">
     <h2>Preguntas frecuentes</h2>
     <details><summary>¿Es gratis de verdad?</summary><p>Sí. No necesitas cuenta ni tarjeta. Las voces y el reconocimiento de voz funcionan dentro de tu navegador.</p></details>
@@ -318,10 +368,10 @@ const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');clear
 /* Pestañas */
 const show=which=>{
   const tts=which==='tts';
-  $('tab-tts').setAttribute('aria-selected',tts);$('tab-stt').setAttribute('aria-selected',!tts);
-  $('p-tts').hidden=!tts;$('p-stt').hidden=tts;store.set('hye-tab',which);
+  ['tts','stt','dub'].forEach(k=>{$('tab-'+k).setAttribute('aria-selected',k===which);$('p-'+k).hidden=k!==which});
+  store.set('hye-tab',which);
 };
-$('tab-tts').onclick=()=>show('tts');$('tab-stt').onclick=()=>show('stt');
+$('tab-tts').onclick=()=>show('tts');$('tab-stt').onclick=()=>show('stt');$('tab-dub').onclick=()=>show('dub');
 show(store.get('hye-tab','tts'));
 
 /* ---------- TEXTO A VOZ ---------- */
@@ -790,5 +840,6 @@ $('toVoice').onclick=()=>{if(!sttText.value.trim()){toast('No hay texto');return
 $('clear').onclick=()=>{sttText.value='';store.set('hye-stt','');toast('Texto borrado')};
 }
 </script>
+<script type="module" src="doblaje.js"></script>
 </body>
 </html>
