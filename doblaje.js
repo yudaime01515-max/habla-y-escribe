@@ -3,6 +3,7 @@
 import { synthChunk, listVoices } from './edgevoz.js';
 import { transcribe, stopLocal, getFFmpeg, mountFile, audioPiece, decodeMp3 } from './transcribir.js';
 import { clusterSpeakers } from './speakers.js';
+import { startTranslator } from './traductor.js';
 
 const $ = id => document.getElementById(id);
 const toast = m => { const t = $('toast'); if (!t) return; t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); };
@@ -70,27 +71,18 @@ $('dubGo').onclick = async () => {
   let eng;
   try { eng = engineOpts('dubModel', 'dubKey'); } catch (e) { st.textContent = '⚡ Para el modo Turbo pega tu clave gratis de Groq (debajo de "Velocidad").'; $('dubKey').focus(); return; }
   stopFlag = false; $('dubGo').disabled = true; $('dubStop').hidden = false; $('dubReview').hidden = true;
-  // El traductor se prepara al toque del botón (el navegador lo exige para bajar su modelo)
-  let translator = null;
-  try {
-    if (!('Translator' in self)) throw new Error('sin-traductor');
-    const av = await Translator.availability({ sourceLanguage: from, targetLanguage: 'es' });
-    if (av === 'unavailable') throw new Error('par-no-disponible');
-    translator = await Translator.create({
-      sourceLanguage: from, targetLanguage: 'es',
-      monitor(m) { m.addEventListener('downloadprogress', e => { st.textContent = 'Bajando el traductor: ' + Math.round(e.loaded * 100) + '% (solo la primera vez)'; }); }
-    });
-  } catch (e) {
-    st.textContent = e.message === 'par-no-disponible'
-      ? 'Tu navegador no puede traducir de ese idioma al español todavía. Prueba con otro idioma o actualiza tu navegador.'
-      : 'Tu navegador no tiene el traductor incorporado. Usa Microsoft Edge (versión 148 o más nueva) o Google Chrome actualizado, en una computadora.';
-    $('dubGo').disabled = false; $('dubStop').hidden = true; return;
-  }
+  // El traductor se prepara al toque del botón (sin esperar: mientras tanto ya empieza a escuchar)
+  const translator = startTranslator(from, { key: $('dubKey').value.trim(), onStatus: t => st.textContent = t });
   try {
     segs = [];
     const trQueue = [];
     // Mientras escucha el capítulo siguiente, va traduciendo el anterior
-    const translateSegs = async list => { for (const g of list) { if (stopFlag) return; g.es = (await translator.translate(g.t)).trim(); g.who = g.f0 > 165 ? 'F' : 'M'; } };
+    let chain = Promise.resolve();
+    const translateSegs = list => (chain = chain.then(async () => {
+      if (stopFlag || !list.length) return;
+      const out = await translator.translateMany(list.map(g => g.t));
+      list.forEach((g, k) => { g.es = out[k] || ''; g.who = g.f0 > 165 ? 'F' : 'M'; });
+    }));
     const res = await transcribe(videoFile, {
       ...eng, language: WHISPER_LANG[from], langCode: from, speakers: $('dubChars').checked,
       onStatus: (t, p) => { st.textContent = t; bar('dubBar', p); },
@@ -105,7 +97,7 @@ $('dubGo').onclick = async () => {
     makeChars();
     renderTable();
     $('dubReview').hidden = false;
-    st.textContent = (stopFlag ? 'Parado. ' : '¡Listo! ') + segs.length + ' frases traducidas (' + Math.max(1, Math.round(total / 60)) + ' min de video). Revísalas abajo y luego crea el video doblado.';
+    st.textContent = (stopFlag ? 'Parado. ' : '¡Listo! ') + segs.length + ' frases traducidas (' + Math.max(1, Math.round(total / 60)) + ' min de video, traductor: ' + translator.using + '). Revísalas abajo y luego crea el video doblado.';
     $('dubReview').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     console.error(e);
