@@ -276,14 +276,16 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
       <label class="drop" id="drop" for="file"><b>Arrastra aquí tu audio o video</b><span class="small">o toca para elegirlo · MP3, WAV, M4A, audios de WhatsApp, MP4, MOV, WEBM</span><div id="fileName" class="small" style="margin-top:6px;color:#fff"></div></label>
       <input type="file" id="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.opus,.webm,.mp4,.mov,.mkv,.3gp">
       <div class="grid">
-        <select id="model" aria-label="Calidad">
-          <option value="Xenova/whisper-base">Rápido (baja unos 80 MB)</option>
-          <option value="Xenova/whisper-small">Más exacto (baja unos 250 MB, más lento)</option>
-        </select>
+        <select id="model" class="engineSel" aria-label="Velocidad"><option value="groq">⚡ Turbo en la nube (gratis con clave) · 1 hora en 1-2 min</option><option value="Xenova/whisper-base">💻 En tu PC · rápido (baja unos 80 MB)</option><option value="Xenova/whisper-small">💻 En tu PC · más exacto (unos 250 MB, más lento)</option></select>
+      </div>
+<div class="key" id="sttKeyBox" hidden style="margin-top:10px;padding:12px;border-radius:12px;background:#5b8cff14;border:1px solid #5b8cff66">
+        <label class="t" for="sttKey">⚡ Tu clave gratis de Groq</label>
+        <input type="password" id="sttKey" class="groqKey" autocomplete="off" placeholder="gsk_..." style="width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:#0b1020;color:var(--ink);min-height:44px">
+        <div class="small" style="margin-top:6px">Sácala gratis y sin tarjeta en <a href="https://console.groq.com/keys" target="_blank" rel="noopener" style="color:#9bb6ff">console.groq.com/keys</a> (entra con tu Google → "Create API Key" → copia y pega aquí). Se guarda solo en este navegador. En modo Turbo el audio se envía a Groq para escucharlo; el límite gratis es de unas 2 horas de audio por hora.</div>
       </div>
       <div class="row" style="margin-top:10px"><button class="btn main" id="trBtn">📝 Pasar a texto</button><button class="btn" id="trStop" hidden>⏹ Parar</button></div>
       <div class="bar" id="bar2" hidden><i id="barFill2"></i></div>
-      <div class="small" id="trState">El archivo no sale de tu equipo: todo se hace en tu navegador.</div>
+      <div class="small" id="trState">En "💻 En tu PC" el archivo no sale de tu equipo. En "⚡ Turbo" se escucha en la nube, mucho más rápido. Videos largos se trabajan por capítulos de 10 minutos.</div>
     </div>
     <label class="t" for="sttText" style="margin-top:16px">Tu texto</label>
     <textarea id="sttText" placeholder="Aquí aparecerá lo que digas…"></textarea>
@@ -313,9 +315,14 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
           <option value="ru">Ruso</option><option value="ar">Árabe</option><option value="hi">Hindi</option><option value="tr">Turco</option>
           <option value="id">Indonesio</option><option value="vi">Vietnamita</option><option value="th">Tailandés</option><option value="nl">Neerlandés</option>
         </select></div>
-      <div><label class="t" for="dubModel">Calidad del reconocimiento</label>
-        <select id="dubModel"><option value="Xenova/whisper-base">Rápido (baja unos 80 MB)</option><option value="Xenova/whisper-small">Más exacto (unos 250 MB, más lento)</option></select></div>
+      <div><label class="t" for="dubModel">Velocidad</label>
+        <select id="dubModel" class="engineSel"><option value="groq">⚡ Turbo en la nube (gratis con clave) · 1 hora en 1-2 min</option><option value="Xenova/whisper-base">💻 En tu PC · rápido (baja unos 80 MB)</option><option value="Xenova/whisper-small">💻 En tu PC · más exacto (unos 250 MB, más lento)</option></select></div>
     </div>
+    <div class="key" id="dubKeyBox" hidden style="margin-top:10px;padding:12px;border-radius:12px;background:#5b8cff14;border:1px solid #5b8cff66">
+        <label class="t" for="dubKey">⚡ Tu clave gratis de Groq</label>
+        <input type="password" id="dubKey" class="groqKey" autocomplete="off" placeholder="gsk_..." style="width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:#0b1020;color:var(--ink);min-height:44px">
+        <div class="small" style="margin-top:6px">Sácala gratis y sin tarjeta en <a href="https://console.groq.com/keys" target="_blank" rel="noopener" style="color:#9bb6ff">console.groq.com/keys</a> (entra con tu Google → "Create API Key" → copia y pega aquí). Se guarda solo en este navegador. En modo Turbo el audio se envía a Groq para escucharlo; el límite gratis es de unas 2 horas de audio por hora.</div>
+      </div>
     <div class="step" style="margin-top:18px"><em>2</em>Elige las voces en español</div>
     <div class="grid">
       <div><label class="t" for="dubMale">👨 Voz para los hombres</label><select id="dubMale"></select></div>
@@ -790,45 +797,32 @@ const decode16k=async f=>{
 };
 let asrWorker=null;
 const getWorker=()=>asrWorker||(asrWorker=new Worker('asr-worker.js',{type:'module'}));
-$('trStop').onclick=()=>{trStop=true;if(asrWorker)asrWorker.postMessage({type:'stop'});$('trState').textContent='Parando al terminar el pedazo actual…'};
+$('trStop').onclick=()=>{trStop=true;import('./transcribir.js').then(m=>m.stopLocal());$('trState').textContent='Parando al terminar el pedazo actual…'};
 $('trBtn').onclick=async()=>{
   const f=fileIn.files[0];
   if(!f){toast('Primero elige un audio o video');return}
   const btn=$('trBtn'),st=$('trState'),bar=$('bar2'),fill=$('barFill2');
-  btn.disabled=true;bar.hidden=false;fill.style.width='3%';trStop=false;
-  const finish=()=>{btn.disabled=false;$('trStop').hidden=true;setTimeout(()=>bar.hidden=true,800)};
-  let pcm;
-  try{st.textContent='Leyendo el audio del archivo…';pcm=await decode16k(f)}
-  catch(e){st.textContent='No pude leer el sonido de ese archivo. Si es un video .mkv o .avi, pásalo a MP4 o MP3 primero.';finish();return}
+  const [{transcribe},{wireEngine,engineOpts}]=await Promise.all([import('./transcribir.js'),import('./doblaje.js')]);
+  let eng;try{eng=engineOpts('model','sttKey')}catch(e){st.textContent='⚡ Para el modo Turbo pega tu clave gratis de Groq.';$('sttKey').focus();return}
+  btn.disabled=true;bar.hidden=false;fill.style.width='2%';trStop=false;$('trStop').hidden=false;
   const lang=$('lang').value.split('-')[0];
   const language={es:'spanish',en:'english',pt:'portuguese'}[lang]||'spanish';
-  segs=[];let text='';const t0=Date.now();
-  const w=getWorker();
-  st.textContent='Cargando el motor… puedes seguir usando "Texto a voz" mientras tanto.';
-  w.onmessage=({data:m})=>{
-    if(m.type==='download'){fill.style.width=Math.round(m.loaded*100/m.total)+'%';
-      st.textContent='Bajando el modelo: '+(m.loaded/1048576).toFixed(0)+' de '+(m.total/1048576).toFixed(0)+' MB (solo la primera vez)'}
-    else if(m.type==='start'){$('trStop').hidden=false;fill.style.width='0%'}
-    else if(m.type==='chunk'){
-      m.segs.forEach(g=>{segs.push(g);text+=(text?' ':'')+g.t});
-      const left=(Date.now()-t0)/m.done*(m.total-m.done)/1000;
-      fill.style.width=Math.round(m.done*100/m.total)+'%';
-      st.textContent='Escribiendo… '+Math.round(m.done*100/m.total)+'%'+(m.total-m.done?' · faltan unos '+(left<60?Math.ceil(left)+' s':Math.ceil(left/60)+' min'):'')+' · puedes usar "Texto a voz" mientras tanto';}
-    else if(m.type==='end'){
-      text=text.replace(/\s+/g,' ').trim();
-      if(!text){st.textContent='No encontré palabras en ese archivo.';finish();return}
-      sttText.value=(sttText.value.trim()?sttText.value.trim()+'\n\n':'')+text;
-      store.set('hye-stt',sttText.value);
-      $('saveSrt').hidden=$('saveVtt').hidden=!segs.length;
-      st.textContent=(m.stopped?'Parado. Esto es lo que alcancé a escribir.':'¡Listo! El texto está en "Voz a texto".')+' Puedes copiarlo o bajar los subtítulos .srt.';
-      if(document.querySelector('#tab-tts[aria-selected=true]'))toast('✅ Tu transcripción está lista en "Voz a texto"');
-      finish()}
-    else if(m.type==='error'){console.error(m.message);st.textContent='No se pudo convertir: '+m.message;finish()}
-  };
-  w.onerror=e=>{console.error(e);st.textContent='No se pudo iniciar el motor. Recarga la página e inténtalo otra vez.';finish()};
-  const copy=new Float32Array(pcm);
-  w.postMessage({type:'run',model:$('model').value,language,pcm:copy},[copy.buffer]);
+  try{
+    const res=await transcribe(f,{...eng,language,langCode:lang,
+      onStatus:(t,p)=>{st.textContent=t+' · puedes usar "Texto a voz" mientras tanto';if(p!=null)fill.style.width=p+'%'},
+      shouldStop:()=>trStop});
+    segs=res.segs;
+    const text=segs.map(g=>g.t).join(' ').replace(/\s+/g,' ').trim();
+    if(!text){st.textContent=trStop?'Parado.':'No encontré palabras en ese archivo.';return}
+    sttText.value=(sttText.value.trim()?sttText.value.trim()+'\n\n':'')+text;
+    store.set('hye-stt',sttText.value);
+    $('saveSrt').hidden=$('saveVtt').hidden=!segs.length;
+    st.textContent=(trStop?'Parado. Esto es lo que alcancé a escribir.':'¡Listo! El texto está en "Voz a texto".')+' Puedes copiarlo o bajar los subtítulos .srt.';
+    if(document.querySelector('#tab-tts[aria-selected=true]'))toast('✅ Tu transcripción está lista en "Voz a texto"');
+  }catch(e){console.error(e);st.textContent=e.message==='clave'?'⚡ La clave de Groq no es válida.':'No se pudo convertir: '+(e.message||e)}
+  finally{btn.disabled=false;$('trStop').hidden=true;setTimeout(()=>bar.hidden=true,800)}
 };
+import('./doblaje.js').then(m=>m.wireEngine('model','sttKeyBox','sttKey')).catch(()=>{});
 
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(sttText.value);toast('Texto copiado')}catch(e){sttText.select();toast('Selecciónalo y copia con Ctrl+C')}};
 $('save').onclick=()=>{
