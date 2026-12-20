@@ -152,6 +152,7 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
         <div class="small">Un texto de 3 horas sale en pocos minutos. Funciona en <b>Microsoft Edge</b>.</div>
         <div class="grid">
           <select id="edgeVoice" aria-label="Voz natural">
+            <optgroup label="🌎 Multilingües (también hablan español)"><option value="en-US-AndrewMultilingualNeural">Andrew (multilingüe, hombre)</option><option value="en-US-BrianMultilingualNeural">Brian (multilingüe, hombre)</option><option value="en-US-AvaMultilingualNeural">Ava (multilingüe, mujer)</option><option value="en-US-EmmaMultilingualNeural">Emma (multilingüe, mujer)</option></optgroup>
             <optgroup label="Perú"><option value="es-PE-AlexNeural">Alex · Perú (hombre)</option><option value="es-PE-CamilaNeural">Camila · Perú (mujer)</option></optgroup>
             <optgroup label="México"><option value="es-MX-JorgeNeural">Jorge · México (hombre)</option><option value="es-MX-DaliaNeural">Dalia · México (mujer)</option></optgroup>
             <optgroup label="Colombia"><option value="es-CO-GonzaloNeural">Gonzalo · Colombia (hombre)</option><option value="es-CO-SalomeNeural">Salomé · Colombia (mujer)</option></optgroup>
@@ -175,6 +176,7 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
             <optgroup label="EE. UU. (latino)"><option value="es-US-AlonsoNeural">Alonso · EE. UU. (latino) (hombre)</option><option value="es-US-PalomaNeural">Paloma · EE. UU. (latino) (mujer)</option></optgroup>
             <optgroup label="Guinea Ecuatorial"><option value="es-GQ-JavierNeural">Javier · Guinea Ecuatorial (hombre)</option><option value="es-GQ-TeresaNeural">Teresa · Guinea Ecuatorial (mujer)</option></optgroup>
           </select>
+          <label class="small" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="edgeAll"> Mostrar todos los idiomas</label>
           <button class="btn main" id="fastBtn">⚡ Crear MP3 rápido</button>
         </div>
         <div class="row" style="margin-top:8px"><button class="btn" id="fastStop" hidden>⏹ Parar</button></div>
@@ -381,6 +383,28 @@ $('pause').onclick=()=>{if(synth.paused){synth.resume();$('pause').textContent='
 $('stop').onclick=()=>{synth.cancel();setBtns(false);$('pause').textContent='⏸ Pausa'};
 
 /* ---------- MP3 RÁPIDO CON VOCES DE EDGE ---------- */
+/* Lista de voces: se llena sola con las voces "Online (Natural)" que trae Edge */
+const ES_FIXED=[...$('edgeVoice').innerHTML.matchAll(/value="([^"]+)"/g)].map(m=>m[1]);
+const langName=l=>{try{return new Intl.DisplayNames(['es'],{type:'language'}).of(l)}catch(e){return l}};
+const fillEdgeVoices=()=>{
+  if(!synth)return;
+  const nat=synth.getVoices().filter(v=>/Online \(Natural\)/.test(v.name));
+  if(!nat.length)return;
+  const all=$('edgeAll').checked,sel=$('edgeVoice'),keep=sel.value||store.get('hye-edgevoice','es-PE-AlexNeural');
+  const items=nat.map(v=>{const m=v.name.match(/^Microsoft (.+?) Online \(Natural\)/);if(!m)return null;
+      const id=v.lang+'-'+m[1].replace(/\s+/g,'')+'Neural';
+      return {id,who:m[1],lang:v.lang,multi:/Multilingual/.test(m[1])}}).filter(Boolean)
+    .filter(x=>all||x.lang.startsWith('es')||x.multi);
+  if(!items.length)return;
+  const groups={};
+  items.forEach(x=>{const g=x.multi?'🌎 Multilingües (también hablan español)':(x.lang.startsWith('es')?'Español · ':'')+langName(x.lang);(groups[g]=groups[g]||[]).push(x)});
+  const order=Object.keys(groups).sort((a,b)=>(b.startsWith('Español')-a.startsWith('Español'))||(b.startsWith('🌎')-a.startsWith('🌎'))||a.localeCompare(b,'es'));
+  sel.innerHTML=order.map(g=>'<optgroup label="'+g+'">'+groups[g].map(x=>'<option value="'+x.id+'">'+x.who.replace(/Multilingual/,' (multilingüe)')+' · '+x.lang+'</option>').join('')+'</optgroup>').join('');
+  sel.value=keep;if(!sel.value)sel.value=items.find(x=>x.id==='es-PE-AlexNeural')?'es-PE-AlexNeural':items[0].id;
+  $('fastState').textContent=nat.length+' voces naturales de Edge disponibles ('+items.length+' en la lista).';
+};
+if(synth){synth.addEventListener('voiceschanged',fillEdgeVoices);setTimeout(fillEdgeVoices,300)}
+$('edgeAll').onchange=fillEdgeVoices;
 $('edgeVoice').value=store.get('hye-edgevoice','es-PE-AlexNeural');
 $('edgeVoice').onchange=()=>store.set('hye-edgevoice',$('edgeVoice').value);
 let fastStop=false;
