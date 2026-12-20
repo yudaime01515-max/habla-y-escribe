@@ -27,7 +27,7 @@ fillVoices(FALLBACK);
 listVoices().then(fillVoices).catch(() => { });
 $('dubMale').onchange = () => { try { localStorage.setItem('hye-dub-m', $('dubMale').value); } catch (e) { } };
 $('dubFemale').onchange = () => { try { localStorage.setItem('hye-dub-f', $('dubFemale').value); } catch (e) { } };
-$('dubBg').oninput = () => $('dubBgV').textContent = $('dubBg').value + '%';
+$('dubBg').oninput = () => $('dubBgV').textContent = $('dubBg').value === '0' ? '0% (se quita)' : $('dubBg').value + '%';
 
 /* ---------- Archivo ---------- */
 const drop = $('dubDrop'), fileIn = $('dubFile');
