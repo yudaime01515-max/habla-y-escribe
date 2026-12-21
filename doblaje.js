@@ -1,7 +1,7 @@
 // 🌎 Traducir video: video en otro idioma → doblado al español (voz de hombre o mujer) + subtítulos.
 // Trabaja por capítulos de 10 minutos y al final los une en un solo video.
 import { synthChunk, listVoices } from './edgevoz.js';
-import { transcribe, stopLocal, getFFmpeg, mountFile, audioPiece, decodeMp3 } from './transcribir.js';
+import { memGet, memPut, transcribe, stopLocal, getFFmpeg, mountFile, audioPiece, decodeMp3 } from './transcribir.js';
 import { clusterSpeakers } from './speakers.js';
 import { startTranslator } from './traductor.js';
 
@@ -53,7 +53,24 @@ $('dubBg').oninput = () => $('dubBgV').textContent = $('dubBg').value === '0' ? 
 
 /* ---------- Archivo ---------- */
 const drop = $('dubDrop'), fileIn = $('dubFile');
-const showName = () => { videoFile = fileIn.files[0] || null; $('dubName').textContent = videoFile ? ('✔ ' + videoFile.name + ' · ' + (videoFile.size / 1048576).toFixed(1) + ' MB') : ''; };
+const jobKey = f => [f.name, f.size, f.lastModified].join('|');
+const saveJob = () => { if (videoFile && segs.length) memPut('trab', [[jobKey(videoFile), { segs, total, from: $('dubFrom').value, chars }]]); };
+const showName = async () => {
+  videoFile = fileIn.files[0] || null; $('dubName').textContent = videoFile ? ('✔ ' + videoFile.name + ' · ' + (videoFile.size / 1048576).toFixed(1) + ' MB') : '';
+  const b = $('dubResume'); b.hidden = true;
+  if (!videoFile) return;
+  const job = await memGet('trab', jobKey(videoFile), 30);
+  if (!job || !job.segs || !job.segs.length) return;
+  b.textContent = '♻️ Ya traduciste este video (' + job.segs.length + ' frases). Abrir esa traducción sin esperar';
+  b.hidden = false;
+  b.onclick = () => {
+    segs = job.segs; total = job.total; if (job.from) $('dubFrom').value = job.from;
+    const oldNames = job.chars || []; chars = oldNames;
+    makeChars(); renderTable(); $('dubReview').hidden = false; b.hidden = true;
+    $('dubState').textContent = '¡Listo! Abrí tu traducción guardada: ' + segs.length + ' frases. Revísalas abajo y luego crea el video doblado.';
+    $('dubReview').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+};
 fileIn.onchange = showName;
 ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
@@ -100,6 +117,7 @@ $('dubGo').onclick = async () => {
     makeChars();
     renderTable();
     $('dubReview').hidden = false;
+    if (!stopFlag) saveJob();
     st.textContent = (stopFlag ? 'Parado. ' : '¡Listo! ') + segs.length + ' frases traducidas (' + Math.max(1, Math.round(total / 60)) + ' min de video, traductor: ' + translator.using + '). Revísalas abajo y luego crea el video doblado.';
     $('dubReview').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
@@ -207,6 +225,7 @@ const link = (id, blob, name) => { const u = URL.createObjectURL(blob); urls.pus
 
 $('dubMake').onclick = async () => {
   if (!segs.length || !videoFile) return;
+  saveJob();
   const st = $('dubState2'), male = $('dubMale').value, female = $('dubFemale').value, bgv = +$('dubBg').value / 100;
   $('dubMake').disabled = true; $('dubDl').hidden = true; $('dubVideo').hidden = true; stopFlag = false;
   // borrar los enlaces del video anterior, para no descargar uno viejo por error

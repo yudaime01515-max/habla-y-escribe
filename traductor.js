@@ -1,3 +1,4 @@
+import { memGetMany, memPut } from './transcribir.js';
 // Traductor al español con 3 opciones, la mejor que esté lista:
 // 1) el traductor que trae Chrome/Edge  2) la IA de Groq (si hay clave)  3) IA dentro de la página.
 const NAMES = { en: 'inglés', zh: 'chino', ja: 'japonés', ko: 'coreano', pt: 'portugués', fr: 'francés', de: 'alemán', it: 'italiano', ru: 'ruso', ar: 'árabe', hi: 'hindi', tr: 'turco', id: 'indonesio', vi: 'vietnamita', th: 'tailandés', nl: 'neerlandés' };
@@ -52,7 +53,20 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
 
   let using = '';
   // Traduce una lista de frases con lo mejor disponible
+  // Recuerda lo ya traducido (30 días): si cierras la página, no se traduce de nuevo
   async function translateMany(texts) {
+    if (!texts.length) return [];
+    const keys = texts.map(x => from + '|' + x);
+    const got = await memGetMany('tr', keys, 30);
+    const miss = texts.map((x, i) => got[i] == null ? i : -1).filter(i => i >= 0);
+    if (!miss.length) { using = using || 'memoria'; return got; }
+    const fresh = await translateRaw(miss.map(i => texts[i]));
+    const save = [];
+    miss.forEach((i, k) => { got[i] = fresh[k]; if (fresh[k] && fresh[k] !== texts[i]) save.push([keys[i], fresh[k]]); });
+    memPut('tr', save);
+    return got;
+  }
+  async function translateRaw(texts) {
     if (!texts.length) return [];
     if (!chromeReady && !chromeFailed && chrome) {
       // espera un poco al traductor del navegador (solo la primera vez)
@@ -62,8 +76,10 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
       // con límite de tiempo: si el traductor del navegador se traba, se pasa al siguiente
       const t = await chrome; using = 'navegador';
       try {
-        const out = [];
-        for (const x of texts) out.push((await Promise.race([t.translate(x), new Promise((_, ko) => setTimeout(() => ko(new Error('lento')), 15000))])).trim());
+        // 4 frases a la vez (más rápido)
+        const out = new Array(texts.length); let next = 0;
+        const one = async () => { while (next < texts.length) { const k = next++; out[k] = (await Promise.race([t.translate(texts[k]), new Promise((_, ko) => setTimeout(() => ko(new Error('lento')), 15000))])).trim(); } };
+        await Promise.all([one(), one(), one(), one()]);
         return out;
       } catch (e) { console.warn('Traductor del navegador trabado', e); chromeReady = false; chromeFailed = true; }
     }

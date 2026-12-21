@@ -311,6 +311,7 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
     <div class="step"><em>1</em>Sube tu video</div>
     <div class="small" style="margin-bottom:10px">Sube un video en inglés, chino, japonés, coreano u otro idioma. Te lo devolvemos doblado al español, con voz de hombre o de mujer según quién hable, y con subtítulos. Funciona mejor en <b>Microsoft Edge</b> en una computadora.</div>
     <label class="drop" id="dubDrop" for="dubFile"><b>Arrastra aquí tu video</b><span class="small">o toca para elegirlo · MP4, MOV, WEBM</span><div id="dubName" class="small" style="margin-top:6px;color:#fff"></div></label>
+    <button class="btn main" id="dubResume" hidden style="margin:8px 0;width:100%"></button>
     <input type="file" id="dubFile" accept="video/*,.mp4,.mov,.webm,.mkv">
     <div class="grid">
       <div><label class="t" for="dubFrom">Idioma del video</label>
@@ -372,7 +373,7 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
     <details><summary>¿Funciona en el celular?</summary><p>Sí, en Chrome para Android. Para pasar videos largos a texto es mejor una PC, porque es más rápido.</p></details>
     <details><summary>¿Puedo instalarla como app?</summary><p>Sí. En Chrome o Edge toca "Instalar app" arriba (o el ícono de instalar en la barra de direcciones) y te queda un acceso directo.</p></details>
   </section>
-  <div style="text-align:center;margin-top:18px"><button class="btn" id="wipe">🧹 Borrar todo ahora</button><div class="small" style="margin-top:6px">Tus textos, grabaciones y transcripciones se borran solos al cerrar la página. Al traducir videos, los capítulos ya escuchados se guardan unas horas en tu PC por si recargas; este botón también los borra.</div></div>
+  <div style="text-align:center;margin-top:18px"><button class="btn" id="wipe">🧹 Borrar todo ahora</button><div class="small" style="margin-top:6px">Tus textos, grabaciones y transcripciones se borran solos al cerrar la página. Al traducir videos, los capítulos ya escuchados se guardan unas horas en tu PC, y las traducciones terminadas hasta 30 días, por si cierras la página; nunca salen de tu PC y este botón también las borra.</div></div>
   <footer>Habla y Escribe · Hecho en Perú 🇵🇪 · Gratis para creadores</footer>
 </div>
 <div class="toast" id="toast"></div>

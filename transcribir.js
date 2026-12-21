@@ -152,7 +152,7 @@ const rmsOf = (pcm, a, b, sr = 16000) => { const s = Math.max(0, Math.floor(a * 
 // Si recargas o paras, no se pierde lo escuchado: se guarda en tu navegador unas horas
 // (nunca sale de tu PC). El botón "Borrar todo ahora" lo borra al instante.
 const DB = 'hye-capitulos', TTL = 6 * 3600e3;
-function idb() { return new Promise((ok, ko) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('c'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); }
+function idb() { return new Promise((ok, ko) => { const r = indexedDB.open(DB, 2); r.onupgradeneeded = () => { for (const s of ['c', 'tr', 'trab']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s); }; r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); }
 async function cacheGet(k) {
   try { const db = await idb(); return await new Promise(ok => { const q = db.transaction('c').objectStore('c').get(k); q.onsuccess = () => { const v = q.result; ok(v && Date.now() - v.t < TTL ? v.segs : null); }; q.onerror = () => ok(null); }); }
   catch (e) { return null; }
@@ -161,6 +161,20 @@ async function cachePut(k, segs) { try { const db = await idb(); db.transaction(
 async function cachePurge() {
   try { const db = await idb(); const c = db.transaction('c', 'readwrite').objectStore('c').openCursor();
     c.onsuccess = () => { const x = c.result; if (!x) return; if (Date.now() - x.value.t > TTL) x.delete(); x.continue(); }; } catch (e) { }
+}
+// Memoria de traducciones y de trabajos terminados (para no repetir si cierras la página)
+const DIAS = 86400e3;
+export async function memGet(store, k, dias) {
+  try { const db = await idb(); return await new Promise(ok => { const q = db.transaction(store).objectStore(store).get(k); q.onsuccess = () => { const v = q.result; ok(v && Date.now() - v.t < dias * DIAS ? v.v : null); }; q.onerror = () => ok(null); }); }
+  catch (e) { return null; }
+}
+export async function memGetMany(store, keys, dias) {
+  try { const db = await idb(); const os = db.transaction(store).objectStore(store);
+    return await Promise.all(keys.map(k => new Promise(ok => { const q = os.get(k); q.onsuccess = () => { const v = q.result; ok(v && Date.now() - v.t < dias * DIAS ? v.v : null); }; q.onerror = () => ok(null); }))); }
+  catch (e) { return keys.map(() => null); }
+}
+export async function memPut(store, pairs) {
+  try { const db = await idb(); const os = db.transaction(store, 'readwrite').objectStore(store); const t = Date.now(); pairs.forEach(([k, v]) => os.put({ t, v }, k)); } catch (e) { }
 }
 export function clearCache() { try { indexedDB.deleteDatabase(DB); } catch (e) { } }
 const LOCAL_RESPALDO = 'Xenova/whisper-base';
