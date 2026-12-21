@@ -81,6 +81,17 @@ const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&
 const bar = (id, pct) => { $(id).hidden = false; if (pct != null) $(id).firstElementChild.style.width = pct + '%'; };
 $('dubStop').onclick = () => { stopFlag = true; stopLocal(); $('dubState').textContent = 'Parando…'; };
 
+/* ---------- Que la PC no se duerma mientras trabaja ---------- */
+let wake = null, wakeWant = 0;
+async function keepAwake(on) {
+  wakeWant = Math.max(0, wakeWant + (on ? 1 : -1));
+  try {
+    if (wakeWant && !wake && 'wakeLock' in navigator && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); }
+    if (!wakeWant && wake) { await wake.release(); wake = null; }
+  } catch (e) { }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wakeWant && !wake) { wakeWant--; keepAwake(true); } });
+
 /* ---------- Paso 1: escuchar y traducir, capítulo por capítulo ---------- */
 $('dubGo').onclick = async () => {
   if (!videoFile) { toast('Primero elige un video'); return; }
@@ -88,6 +99,7 @@ $('dubGo').onclick = async () => {
   let eng;
   try { eng = engineOpts('dubModel', 'dubKey'); } catch (e) { st.textContent = '⚡ Para el modo Turbo pega tu clave gratis de Groq (debajo de "Velocidad").'; $('dubKey').focus(); return; }
   stopFlag = false; $('dubGo').disabled = true; $('dubStop').hidden = false; $('dubReview').hidden = true;
+  keepAwake(true);
   // El traductor se prepara al toque del botón (sin esperar: mientras tanto ya empieza a escuchar)
   const translator = startTranslator(from, { key: $('dubKey').value.trim(), onStatus: t => st.textContent = t });
   try {
@@ -96,12 +108,16 @@ $('dubGo').onclick = async () => {
     // Mientras escucha el capítulo siguiente, va traduciendo el anterior
     let chain = Promise.resolve();
     const translateSegs = list => (chain = chain.then(async () => {
-      if (stopFlag || !list.length) return;
-      let out = [];
-      try { out = await translator.translateMany(list.map(g => g.t)); } catch (e) { console.warn('traducción falló', e); }
+      if (!list.length) return;
+      let out = [], counted = 0;
+      if (!stopFlag) {
+        try { out = await translator.translateMany(list.map(g => g.t), { onProgress: n => { trDone += n; counted += n; }, shouldStop: () => stopFlag }); }
+        catch (e) { console.warn('traducción falló', e); }
+      }
       const by = translator.using;
+      // si se tocó Parar o falló, las que faltan quedan en el original y marcadas para "Mejorar"
       list.forEach((g, k) => { g.es = out[k] || g.t; g.by = out[k] ? by : 'falta'; g.who = g.f0 > 165 ? 'F' : 'M'; });
-      trDone += list.length;
+      trDone += list.length - counted;
     }));
     const res = await transcribe(videoFile, {
       ...eng, language: WHISPER_LANG[from], langCode: from, speakers: $('dubChars').checked,
@@ -125,7 +141,7 @@ $('dubGo').onclick = async () => {
   } catch (e) {
     console.error(e);
     st.textContent = e.message === 'clave' ? '⚡ La clave de Groq no es válida. Revísala o saca una nueva en console.groq.com/keys.' : 'No se pudo: ' + (e.message || e);
-  } finally { $('dubGo').disabled = false; $('dubStop').hidden = true; setTimeout(() => $('dubBar').hidden = true, 800); }
+  } finally { keepAwake(false); $('dubGo').disabled = false; $('dubStop').hidden = true; setTimeout(() => $('dubBar').hidden = true, 800); }
 };
 
 /* ---------- Personajes ---------- */
@@ -146,21 +162,29 @@ function makeChars() {
     const voice = (prev && prev.gender === g && prev.voice && !taken.has(prev.voice) && prev.voice) || p.find(v => !taken.has(v)) || p[0];
     taken.add(voice);
     const name = (prev && prev.name && !/^Personaje \d+$/.test(prev.name)) ? prev.name : 'Personaje ' + (i + 1);
-    out.push({ ...c, voice, name });
+    out.push({ ...c, voice, name, tono: prev && prev.gender === g ? prev.tono || '' : '' });
   });
   chars = out;
   segs.forEach(g => g.who = chars[g.spk] ? chars[g.spk].gender : g.who);
   renderChars();
 }
+const TONOS = [['', 'Normal'], ['nina', 'Niña'], ['nino', 'Niño'], ['anciano', 'Anciano/a'], ['grave', 'Grave']];
+const TONO_FX = { nina: { pitch: 35, rate: 8 }, nino: { pitch: 35, rate: 8 }, anciano: { pitch: -10, rate: -8 }, grave: { pitch: -20, rate: 0 } };
 function renderChars() {
   const opts = sel => allVoices.map(v => `<option value="${v.id}"${v.id === sel ? ' selected' : ''}>${vLabel(v)}</option>`).join('');
   $('dubCharList').innerHTML = chars.map((c, i) => `<div class="charrow">
     <button class="btn" data-play="${i}" title="Escuchar">▶</button>
     <input data-name="${i}" value="${esc(c.name)}" aria-label="Nombre del personaje ${i + 1}">
     <select data-voice="${i}" aria-label="Voz de ${esc(c.name)}">${opts(c.voice)}</select>
+    <select data-tono="${i}" aria-label="Tono de ${esc(c.name)}">${TONOS.map(([v, l]) => `<option value="${v}"${(c.tono || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
     <span class="small">${c.gender === 'F' ? '👩' : '👨'} ${c.lines} frases · ${Math.round(c.time / 60) || '<1'} min</span></div>`).join('');
   $('dubCharList').querySelectorAll('[data-name]').forEach(x => x.oninput = () => { chars[+x.dataset.name].name = x.value; refreshWhoSelects(); });
   $('dubCharList').querySelectorAll('[data-voice]').forEach(x => x.onchange = () => chars[+x.dataset.voice].voice = x.value);
+  $('dubCharList').querySelectorAll('[data-tono]').forEach(x => x.onchange = () => {
+    const c = chars[+x.dataset.tono]; c.tono = x.value;
+    // para niña, una voz de mujer
+    if (x.value === 'nina' && !/(Dalia|Camila|Catalina|Salome|Elena|Elvira|Paloma|Paola|Valentina|Sofia|Maria|Ramona)/.test(c.voice)) { c.voice = allVoices.some(v => v.id === 'es-MX-DaliaNeural') || !allVoices.length ? 'es-MX-DaliaNeural' : (allVoices.find(v => v.gender === 'Female') || {}).id || c.voice; renderChars(); }
+  });
   $('dubCharList').querySelectorAll('[data-play]').forEach(b => b.onclick = () => playSample(chars[+b.dataset.play].sample, b));
 }
 let sampleAudio = null;
@@ -203,21 +227,20 @@ $('dubFix').onclick = async () => {
   const list = weak(); if (!list.length) return;
   const st = $('dubFixState'), b = $('dubFix'); b.disabled = true; stopFlag = false;
   const translator = startTranslator($('dubFrom').value, { key: $('dubKey').value.trim(), onStatus: x => st.textContent = x });
-  let done = 0;
+  let done = 0, good = 0;
   try {
     for (let i = 0; i < list.length && !stopFlag; i += 40) {
       const part = list.slice(i, i + 40);
-      const out = await translator.translateMany(part.map(g => g.t), { force: true, noLocal: true });
-      part.forEach((g, k) => { if (out[k]) { g.es = out[k]; g.by = translator.using; } });
-      done += part.length;
-      st.textContent = 'Mejorando… ' + done + ' de ' + list.length + ' frases (traductor: ' + translator.using + ')';
+      const out = await translator.translateMany(part.map(g => g.t), { force: true, noLocal: true, onProgress: n => { done += n; st.textContent = 'Mejorando… ' + done + ' de ' + list.length + ' frases (traductor: ' + translator.using + ')' + (translator.note ? ' · ' + translator.note : ''); }, shouldStop: () => stopFlag });
+      part.forEach((g, k) => { if (out[k]) { g.es = out[k]; g.by = translator.using; good++; } });
       if (i % 400 === 0) saveJob();
     }
     saveJob(); renderTable();
-    st.textContent = '✔ Listo: ' + done + ' frases mejoradas. Revísalas y crea el video.';
+    const bad = list.length - good;
+    st.textContent = '✔ Listo: ' + good + ' frases mejoradas.' + (bad ? ' ' + bad + ' no se pudieron: vuelve a tocar el botón en un rato.' : ' Revísalas y crea el video.');
   } catch (e) {
     console.warn(e); saveJob(); renderTable();
-    st.textContent = e.message === 'sin-traductor-bueno' ? '⏳ El traductor del navegador y Groq no responden ahora. Lo mejorado (' + done + ') quedó guardado; vuelve a tocar el botón en un rato.' : 'No se pudo: ' + (e.message || e);
+    st.textContent = e.message === 'sin-traductor-bueno' ? '⏳ El traductor del navegador y Groq no responden ahora. Lo mejorado (' + good + ') quedó guardado; vuelve a tocar el botón en un rato.' : 'No se pudo: ' + (e.message || e);
   } finally { b.disabled = false; showFix(); }
 };
 
@@ -236,6 +259,8 @@ function feel(g) {
   if (/[!¡]/.test(t)) { rate += 4; pitch += 3; vol += 10; }
   if (/\?\s*$/.test(t)) pitch += 3;
   if (/(\.\.\.|…)\s*$/.test(t)) rate -= 5;
+  const tf = chars.length && chars[g.spk] && TONO_FX[chars[g.spk].tono];
+  if (tf) { rate += tf.rate; pitch += tf.pitch; }
   return { rate, pitch, vol };
 }
 async function clipFor(text, voice, rate, fe = { pitch: 0, vol: 0 }) {
@@ -266,7 +291,12 @@ $('dubMake').onclick = async () => {
   const groups = {}; segs.forEach(g => { const k = chars.length ? 'c' + g.spk : g.who; (groups[k] = groups[k] || []).push(g.rms || 0); });
   const meds = {}; for (const k in groups) { const a = groups[k].filter(Boolean).sort((x, y) => x - y); meds[k] = a.length ? a[Math.floor(a.length / 2)] : 0; }
   segs.forEach(g => g._med = meds[chars.length ? 'c' + g.spk : g.who]);
-  let failed = 0, made = 0, cursor = 0;
+  let failed = 0, made = 0, cursor = 0, cps = 14.5;
+  // Capítulos ya hechos se guardan (si se corta, se sigue desde ahí). La clave cambia si cambias voces, tonos, volumen o traducciones.
+  const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+  const dkey = 'dub|' + jobKey(videoFile) + '|' + hash(JSON.stringify([male, female, bgv, $('dubAmb') && $('dubAmb').checked, $('dubMaxRate') && $('dubMaxRate').value, chars.map(c => [c.voice, c.tono || '']), segs.map(g => [g.es, g.spk, g.who])]));
+  const saved = (await memGet('trab', dkey, 7)) || { done: [] };
+  await keepAwake(true);
   const maxRate = +($('dubMaxRate') ? $('dubMaxRate').value : 35);
   const amb = $('dubAmb') && $('dubAmb').checked ? 0.55 : 0;
   try {
@@ -274,27 +304,44 @@ $('dubMake').onclick = async () => {
     const path = await mountFile(ff, videoFile);
     for (let b = 0; b < nB && !stopFlag; b++) {
       const bs = b * BLOCK, be = Math.min(total, bs + BLOCK);
+      // ¿este capítulo ya estaba hecho? se usa lo guardado
+      const prev = saved.done[b];
+      if (prev && prev.aac) {
+        aac.push(prev.aac); cursor = prev.cursor; cps = prev.cps || cps;
+        prev.frases.forEach(([i, p, rate, dur]) => { segs[i].p = p; segs[i].rate = rate; segs[i]._dur = dur; });
+        made += segs.filter(g => g.a >= bs && g.a < be).length;
+        st.textContent = 'Capítulo ' + (b + 1) + ' de ' + nB + ': ya estaba hecho ✔'; bar('dubBar2', Math.round(made * 90 / segs.length));
+        continue;
+      }
+      // frases del capítulo anterior (ya guardado) que siguen sonando en este: se vuelven a crear
+      if (b && saved.done[b - 1]) for (const [i, p, rate, dur] of saved.done[b - 1].frases) if (p + dur > bs && !clips[i]) {
+        const g = segs[i], voice = chars.length && chars[g.spk] ? chars[g.spk].voice : (g.who === 'F' ? female : male), fe = feel(g);
+        try { clips[i] = await clipFor((g.es || '').trim(), voice, rate, fe); } catch (e) { }
+      }
             // 1) Voces de las frases que empiezan en este capítulo (3 a la vez)
       const idx = segs.map((g, i) => i).filter(i => segs[i].a >= bs && segs[i].a < be);
       // Plan: cada frase busca entrar en su espacio (empieza junto con la boca); si venimos atrasados, se acelera un poco para alcanzar
       { let cur = cursor;
         idx.forEach((i, k) => { const g = segs[i], txt = (g.es || '').trim(); if (!txt) { g.rate = 0; return; }
-          const est = txt.length / 14.5, nextA = (i + 1 < segs.length ? segs[i + 1].a : total);
+          const est = txt.length / cps, nextA = (i + 1 < segs.length ? segs[i + 1].a : total);
           const lag = Math.max(0, cur - g.a), room = Math.max(0.5, nextA - g.a - lag);
           g.rate = Math.max(0, Math.min(maxRate, Math.round((est / room - 1) * 100) + 2));
           cur = Math.max(g.a, cur) + est / (1 + g.rate / 100) + 0.06; }); }
-      let next = 0;
+      let next = 0; const spoken = { chars: 0, secs: 0 };
       const work = async () => {
         while (next < idx.length && !stopFlag) {
           const i = idx[next++], g = segs[i], text = (g.es || '').trim();
           if (text) {
             const voice = chars.length && chars[g.spk] ? chars[g.spk].voice : (g.who === 'F' ? female : male), fe = feel(g);
+            // si una voz falla, se espera 1.5 s y se pide una vez más
+            const clip = async (r) => { try { return await clipFor(text, voice, r, fe); } catch (e) { await new Promise(z => setTimeout(z, 1500)); return clipFor(text, voice, r, fe); } };
             try {
               const slot = Math.max(0.5, (i + 1 < segs.length ? segs[i + 1].a : total) - g.a);
               let r = Math.max(-15, Math.min(maxRate + 8, (g.rate || 0) + fe.rate));
-              let c = await clipFor(text, voice, r, fe);
-              if (c.duration > slot * 1.08 && r < maxRate) { r = Math.min(maxRate, Math.ceil((c.duration / slot) * (100 + r)) - 100 + 3); c = await clipFor(text, voice, r, fe); }
-              clips[i] = c;
+              let c = await clip(r);
+              if (c.duration > slot * 1.08 && r < maxRate) { r = Math.min(maxRate, Math.ceil((c.duration / slot) * (100 + r)) - 100 + 3); c = await clip(r); }
+              clips[i] = c; g.rate = r; g._dur = c.duration;
+              spoken.chars += text.length; spoken.secs += c.duration * (1 + r / 100);
             } catch (e) { failed++; if (!made && failed >= 3) throw new Error('voces'); }
           }
           made++;
@@ -302,8 +349,10 @@ $('dubMake').onclick = async () => {
           bar('dubBar2', Math.round(made * 90 / segs.length));
         }
       };
-      await Promise.all([work(), work(), work()]);
+      await Promise.all([work(), work(), work(), work(), work()]);
       if (stopFlag) break;
+      // letras por segundo reales de esta voz: se usa en el capítulo siguiente (menos frases creadas dos veces)
+      if (spoken.secs > 5) cps = Math.max(9, Math.min(22, spoken.chars / spoken.secs));
       // Acomodar las frases una tras otra (sin encimarse): si una se alarga, la siguiente espera un poquito
       for (const i of idx) { const g = segs[i]; g.p = Math.max(g.a, cursor); if (clips[i]) cursor = g.p + clips[i].duration + 0.06; }
       // 2) Mezcla del capítulo (incluye la cola de frases que vienen del capítulo anterior)
@@ -332,22 +381,33 @@ $('dubMake').onclick = async () => {
       });
       const mix = (await off.startRendering()).getChannelData(0);
       await ff.writeFile('blk.wav', wavBytes(mix, RATE));
-      await ff.exec(['-hide_banner', '-i', 'blk.wav', '-c:a', 'aac', '-b:a', '96k', '-f', 'adts', 'blk.aac']);
-      aac.push(await ff.readFile('blk.aac'));
+      await ff.exec(['-hide_banner', '-i', 'blk.wav', '-c:a', 'aac', '-b:a', '64k', '-f', 'adts', 'blk.aac']);
+      const blk = new Blob([await ff.readFile('blk.aac')], { type: 'audio/aac' });
+      aac.push(blk);
+      // guardar este capítulo terminado
+      saved.done[b] = { aac: blk, cursor, cps, frases: idx.filter(i => clips[i]).map(i => [i, segs[i].p, segs[i].rate || 0, clips[i].duration]) };
+      memPut('trab', [[dkey, saved]]);
       await ff.deleteFile('blk.wav'); await ff.deleteFile('blk.aac');
       // liberar memoria de las voces ya usadas
       segs.forEach((g, i) => { if (clips[i] && (g.p ?? g.a) + clips[i].duration < be) clips[i] = null; });
     }
-    if (stopFlag) { st.textContent = 'Parado.'; return; }
+    if (stopFlag) { st.textContent = 'Parado. Lo avanzado quedó guardado: al tocar "Crear video doblado" otra vez, sigue desde ahí.'; return; }
     // 3) Unir todos los capítulos + subtítulos
     const srt = segs.map((g, i) => (i + 1) + '\n' + fmt(g.p ?? g.a) + ' --> ' + fmt(Math.max(g.b, (g.p ?? g.a) + 1)) + '\n' + (chars.length && chars[g.spk] && !/^Personaje /.test(chars[g.spk].name) ? '(' + chars[g.spk].name + ') ' : '') + (g.es || '').trim()).join('\n\n') + '\n';
     const base = (videoFile.name.replace(/\.[^.]+$/, '') || 'video') + ' - español';
     link('dubSrt', new Blob([srt], { type: 'text/plain' }), base + '.srt');
     const dubAac = new Blob(aac, { type: 'audio/aac' });
-    await ff.writeFile('dub.aac', new Uint8Array(await dubAac.arrayBuffer()));
-    await ff.exec(['-hide_banner', '-i', 'dub.aac', '-c', 'copy', '-bsf:a', 'aac_adtstoasc', 'dub.m4a']);
-    link('dubMp3', new Blob([(await ff.readFile('dub.m4a')).buffer], { type: 'audio/mp4' }), base + ' (audio).m4a');
-    await ff.deleteFile('dub.m4a').catch(() => { });
+    // el audio no se copia a la memoria de ffmpeg: se "monta" (ahorra mucha memoria en videos largos)
+    try { await ff.unmount('/dub'); } catch (e) { }
+    await ff.createDir('/dub').catch(() => { });
+    await ff.mount('WORKERFS', { files: [new File([dubAac], 'dub.aac')] }, '/dub');
+    const DUB = '/dub/dub.aac';
+    if (total > 3 * 3600) link('dubMp3', dubAac, base + ' (audio).aac');
+    else {
+      await ff.exec(['-hide_banner', '-i', DUB, '-c', 'copy', '-bsf:a', 'aac_adtstoasc', 'dub.m4a']);
+      link('dubMp3', new Blob([(await ff.readFile('dub.m4a')).buffer], { type: 'audio/mp4' }), base + ' (audio).m4a');
+      await ff.deleteFile('dub.m4a').catch(() => { });
+    }
     bar('dubBar2', 92);
     if (videoFile.size > 1.2 * 1024 ** 3) {
       $('dubMp4').hidden = true; $('dubDl').hidden = false;
@@ -357,26 +417,27 @@ $('dubMake').onclick = async () => {
     st.textContent = 'Uniendo todos los capítulos con el video…';
     const onP = ({ progress }) => bar('dubBar2', 92 + Math.round(Math.min(1, progress || 0) * 8));
     ff.on('progress', onP);
-    let code = await ff.exec(['-hide_banner', '-i', path, '-i', 'dub.aac', '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'copy', '-bsf:a', 'aac_adtstoasc', '-shortest', '-movflags', '+faststart', 'out.mp4']);
+    let code = await ff.exec(['-hide_banner', '-i', path, '-i', DUB, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'copy', '-bsf:a', 'aac_adtstoasc', '-shortest', '-movflags', '+faststart', 'out.mp4']);
     let ext = 'mp4';
     if (code !== 0) {
       // Videos .webm (VP9) no entran en MP4 sin recodificar: se guardan en .mkv, que acepta todo y se ve en VLC y en Mi Cine
       await ff.deleteFile('out.mp4').catch(() => { });
-      code = await ff.exec(['-hide_banner', '-i', path, '-i', 'dub.aac', '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'copy', '-shortest', 'out.mkv']);
+      code = await ff.exec(['-hide_banner', '-i', path, '-i', DUB, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'copy', '-shortest', 'out.mkv']);
       if (code === 0) ext = 'mkv';
     }
     if (code !== 0 && videoFile.size < 300 * 1024 ** 2) {
       await ff.deleteFile('out.mkv').catch(() => { });
-      code = await ff.exec(['-hide_banner', '-i', path, '-i', 'dub.aac', '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23', '-c:a', 'copy', '-bsf:a', 'aac_adtstoasc', '-shortest', 'out.mp4']);
+      code = await ff.exec(['-hide_banner', '-i', path, '-i', DUB, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23', '-c:a', 'copy', '-bsf:a', 'aac_adtstoasc', '-shortest', 'out.mp4']);
       ext = 'mp4';
     }
     ff.off('progress', onP);
-    await ff.deleteFile('dub.aac').catch(() => { });
+    try { await ff.unmount('/dub'); } catch (e) { }
     if (code !== 0) throw new Error('unir');
     const out = await ff.readFile('out.' + ext); await ff.deleteFile('out.' + ext).catch(() => { });
     link('dubMp4', new Blob([out.buffer], { type: ext === 'mkv' ? 'video/x-matroska' : 'video/mp4' }), base + '.' + ext);
     $('dubVideo').src = $('dubMp4').href; $('dubVideo').hidden = false;
     $('dubDl').hidden = false; bar('dubBar2', 100);
+    memPut('trab', [[dkey, { done: [] }]]);   // terminado bien: se borra lo guardado
     st.textContent = '¡Listo! Tu video ya habla en español (' + nB + ' capítulo' + (nB > 1 ? 's unidos' : '') + ').' + (failed ? ' (' + failed + ' frases no se pudieron doblar.)' : '');
   } catch (e) {
     console.error(e);
@@ -386,7 +447,7 @@ $('dubMake').onclick = async () => {
         ? 'Se creó el audio en español, pero no se pudo unir con el video. Descarga el audio y los subtítulos y únelos en CapCut.'
         : 'Algo falló: ' + (e.message || e);
     if (e.message === 'unir') { $('dubMp4').hidden = true; $('dubDl').hidden = false; }
-  } finally { $('dubMake').disabled = false; setTimeout(() => $('dubBar2').hidden = true, 1200); }
+  } finally { keepAwake(false); $('dubMake').disabled = false; setTimeout(() => $('dubBar2').hidden = true, 1200); }
 };
 
 // Al cerrar la página se borra todo
