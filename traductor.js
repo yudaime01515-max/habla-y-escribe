@@ -44,7 +44,7 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
         const map = {}; txt.split('\n').forEach(l => { const m = l.match(/^\s*(\d+)[.)]\s*(.*)$/); if (m) map[+m[1]] = m[2].trim(); });
         return texts.map((t, i) => map[i + 1] ?? '');
       }
-      if (r.status === 429 || r.status >= 500) { const w = +(r.headers.get('retry-after') || 5); onStatus('⏳ Groq pide una pausa, sigo en ' + Math.ceil(w) + ' s…'); await new Promise(z => setTimeout(z, w * 1000 + 300)); continue; }
+      if (r.status === 429 || r.status >= 500) { const w = +(r.headers.get('retry-after') || 5); if (w > 60) throw new Error('groq cansado ' + w + ' s'); onStatus('⏳ Groq pide una pausa, sigo en ' + Math.ceil(w) + ' s…'); await new Promise(z => setTimeout(z, w * 1000 + 300)); continue; }
       throw new Error('groq ' + r.status);
     }
     throw new Error('groq sin respuesta');
@@ -59,8 +59,13 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
       await Promise.race([chrome, new Promise(r => setTimeout(r, 20000))]);
     }
     if (chromeReady) {
+      // con límite de tiempo: si el traductor del navegador se traba, se pasa al siguiente
       const t = await chrome; using = 'navegador';
-      const out = []; for (const x of texts) out.push((await t.translate(x)).trim()); return out;
+      try {
+        const out = [];
+        for (const x of texts) out.push((await Promise.race([t.translate(x), new Promise((_, ko) => setTimeout(() => ko(new Error('lento')), 15000))])).trim());
+        return out;
+      } catch (e) { console.warn('Traductor del navegador trabado', e); chromeReady = false; chromeFailed = true; }
     }
     if (key) {
       try {

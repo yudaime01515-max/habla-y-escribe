@@ -75,23 +75,26 @@ $('dubGo').onclick = async () => {
   const translator = startTranslator(from, { key: $('dubKey').value.trim(), onStatus: t => st.textContent = t });
   try {
     segs = [];
-    const trQueue = [];
+    const trQueue = []; let trDone = 0, trTotal = 0;
     // Mientras escucha el capítulo siguiente, va traduciendo el anterior
     let chain = Promise.resolve();
     const translateSegs = list => (chain = chain.then(async () => {
       if (stopFlag || !list.length) return;
-      const out = await translator.translateMany(list.map(g => g.t));
-      list.forEach((g, k) => { g.es = out[k] || ''; g.who = g.f0 > 165 ? 'F' : 'M'; });
+      let out = [];
+      try { out = await translator.translateMany(list.map(g => g.t)); } catch (e) { console.warn('traducción falló', e); }
+      list.forEach((g, k) => { g.es = out[k] || g.t; g.who = g.f0 > 165 ? 'F' : 'M'; });
+      trDone += list.length;
     }));
     const res = await transcribe(videoFile, {
       ...eng, language: WHISPER_LANG[from], langCode: from, speakers: $('dubChars').checked,
       onStatus: (t, p) => { st.textContent = t; bar('dubBar', p); },
       shouldStop: () => stopFlag,
-      onPiece: list => trQueue.push(translateSegs(list))
+      onPiece: list => { trTotal += list.length; trQueue.push(translateSegs(list)); }
     });
     total = res.total;
     st.textContent = 'Terminando de traducir…';
-    await Promise.all(trQueue);
+    const tick = setInterval(() => { st.textContent = 'Terminando de traducir… ' + trDone + ' de ' + trTotal + ' frases (traductor: ' + (translator.using || '…') + ')'; }, 1500);
+    try { await Promise.all(trQueue); } finally { clearInterval(tick); }
     segs = res.segs;
     if (!segs.length) { st.textContent = stopFlag ? 'Parado.' : 'No encontré voces en ese video.'; return; }
     makeChars();
