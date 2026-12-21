@@ -199,6 +199,8 @@ async function playSample(i, btn) {
     await sampleAudio.play(); btn.textContent = '⏸';
   } catch (e) { btn.textContent = '▶'; toast('No se pudo reproducir la muestra'); }
 }
+// Manhwa o documental con un solo narrador: todos los "personajes" con la misma voz
+$('dubOneVoice').onclick = () => { if (!chars.length) return; const v = $('dubMale').value; chars.forEach(c => { c.voice = v; c.tono = ''; }); renderChars(); toast('Listo: todos con la voz ' + v.split('-').slice(2).join('-').replace(/Neural$/, '')); };
 $('dubSep').onchange = () => { if (!segs.length) return; makeChars(); renderTable(); toast('Personajes repartidos de nuevo: ' + chars.length); };
 function whoOptions(g) {
   if (chars.length) return chars.map((c, k) => `<option value="${k}"${g.spk === k ? ' selected' : ''}>${c.gender === 'F' ? '👩' : '👨'} ${esc(c.name)}</option>`).join('');
