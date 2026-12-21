@@ -53,14 +53,18 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
       if (r.ok) { const j = await r.json(); return parse((j.choices[0].message.content || ''), texts.length); }
       if (r.status === 429 || r.status >= 500) {
         const w = +(r.headers.get('retry-after') || 5);
-        if (w > 20) { m.busyUntil = Date.now() + w * 1000; throw new Error('ocupado'); }   // este modelo se cansó: que trabaje otro
+        if (w > 20) { m.busyUntil = Date.now() + w * 1000; gnote('Groq ' + m.id.split('/').pop() + ' cansado (' + Math.ceil(w / 60) + ' min)'); throw new Error('ocupado'); }   // este modelo se cansó: que trabaje otro
         await sleep(w * 1000 + 300); continue;
       }
-      if (r.status === 401) throw new Error('clave');
+      if (r.status === 401) { gnote('Groq: la clave no sirve'); throw new Error('clave'); }
+      let why = ''; try { why = ((await r.json()).error || {}).message || ''; } catch (e) { }
+      gnote('Groq ' + m.id.split('/').pop() + ' no disponible (' + r.status + ')'); console.warn('Groq', m.id, r.status, why);
       m.dead = true; throw new Error('modelo ' + m.id + ' ' + r.status);              // no existe o no acepta: se deja
     }
     m.busyUntil = Date.now() + 60000; throw new Error('ocupado');
   };
+  // avisos de Groq (se ven debajo de la barra)
+  let gmsg = '', gT = 0; const gnote = s => { gmsg = s; gT = Date.now(); };
   const freeModel = () => MODELS.find(m => !m.dead && m.busyUntil < Date.now() && !m.working);
   const groqAlive = () => MODELS.some(m => !m.dead && m.busyUntil < Date.now() + 5 * 60000);
   // compatibilidad: traducir un bloque con el modelo que esté libre
@@ -165,7 +169,7 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
         if (m.busyUntil > Date.now()) { if (!groqAlive()) return; await sleep(Math.min(20000, m.busyUntil - Date.now())); continue; }
         const part = takeBack(q, 40); if (!part) return;
         try { m.working = true; const r = await groqWith(m, part.map(k => q.texts[k])); part.forEach((k, j) => r[j] ? done(k, r[j]) : q.back.push(k)); }
-        catch (e) { q.back.push(...part); if (e.message === 'clave') return; }
+        catch (e) { q.back.push(...part); if (!/ocupado|modelo|clave/.test(e.message)) gnote('Groq falló: ' + (e.message || e).toString().slice(0, 40)); if (e.message === 'clave') return; }
         finally { m.working = false; }
       }
     };
@@ -215,5 +219,5 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
     const r = await local(left.map(k => texts[k]));
     left.forEach((k, j) => done(k, r[j] || '', 'IA en la página'));
   }
-  return { translateMany, get using() { return using; }, get note() { return note; } };
+  return { translateMany, get using() { return using; }, get note() { return [note, Date.now() - gT < 60000 ? gmsg : ''].filter(Boolean).join(' · '); } };
 }
