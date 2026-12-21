@@ -338,7 +338,7 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
     </div>
     <div class="grid">
       <div><label class="t" for="dubMaxRate">Velocidad máxima de la voz: <span id="dubMaxRateV">+35%</span></label><input type="range" id="dubMaxRate" min="0" max="60" step="5" value="35" oninput="document.getElementById('dubMaxRateV').textContent='+'+this.value+'%'"><div class="small">Si el español es más largo que el original, la voz habla un poco más rápido. Más bajo = más natural, pero puede atrasarse un poco con la imagen.</div></div>
-      <label class="chk" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="dubAmb" checked> 🎵 Dejar los efectos y la música originales en las pausas (sin las voces en inglés)</label>
+      <label class="chk" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="dubAmb" checked style="width:22px;height:22px;flex:0 0 22px;accent-color:var(--violet)"> 🎵 Dejar los efectos y la música originales en las pausas (sin las voces en inglés)</label>
       <div><label class="t" for="dubBg">Sonido original de fondo: <span id="dubBgV">0% (se quita)</span></label><input type="range" id="dubBg" min="0" max="60" step="5" value="0"><div class="small">En 0% el audio original desaparece y solo queda la voz en español.</div></div>
     </div>
     <div class="row"><button class="btn main" id="dubGo">🌎 1. Traducir</button><button class="btn" id="dubStop" hidden>⏹ Parar</button></div>
