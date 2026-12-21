@@ -75,16 +75,26 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
       await Promise.race([chrome, new Promise(r => setTimeout(r, 20000))]);
     }
     if (chromeReady) {
-      // con límite de tiempo: si el traductor del navegador se traba, se pasa al siguiente
+      // El traductor del navegador es el bueno: si se traba, espera y reintenta (no se pasa a la IA floja)
       const t = await chrome; using = 'navegador';
-      try {
-        // 4 frases a la vez (más rápido)
-        const out = new Array(texts.length); let next = 0;
-        const one = async () => { while (next < texts.length) { const k = next++; out[k] = (await Promise.race([t.translate(texts[k]), new Promise((_, ko) => setTimeout(() => ko(new Error('lento')), 30000))])).trim(); } };
+      const out = new Array(texts.length).fill(null);
+      for (let round = 0; round < 6; round++) {
+        let next = 0, failed = false;
+        const todo = out.map((x, k) => x == null ? k : -1).filter(k => k >= 0);
+        const one = async () => {
+          while (next < todo.length && !failed) {
+            const k = todo[next++];
+            try { out[k] = (await Promise.race([t.translate(texts[k]), new Promise((_, ko) => setTimeout(() => ko(new Error('lento')), 30000))])).trim(); }
+            catch (e) { failed = true; }
+          }
+        };
         await Promise.all([one(), one(), one(), one()]);
-        chromeFails = 0;
-        return out;
-      } catch (e) { console.warn('Traductor del navegador trabado', e); if (++chromeFails >= 3) { chromeReady = false; chromeFailed = true; } }
+        if (!failed && out.every(x => x != null)) return out;
+        const wait = [5, 10, 20, 40, 60, 60][round];
+        onStatus('⏳ El traductor del navegador se cansó, sigo en ' + wait + ' s…');
+        await new Promise(z => setTimeout(z, wait * 1000));
+      }
+      if (out.some(x => x != null) && !key) return out.map((x, k) => x ?? texts[k]);
     }
     if (key) {
       try {
@@ -93,7 +103,8 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
         if (out.some(Boolean)) return out.map((x, i) => x || texts[i]);
       } catch (e) { console.warn('Groq traducción falló', e); }
     }
-    if (noLocal) throw new Error('sin-traductor-bueno');
+    // la IA dentro de la página solo si este navegador no trae traductor
+    if (noLocal || chrome) throw new Error('sin-traductor-bueno');
     using = 'IA en la página';
     return local(texts);
   }

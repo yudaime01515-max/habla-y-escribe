@@ -100,7 +100,7 @@ $('dubGo').onclick = async () => {
       let out = [];
       try { out = await translator.translateMany(list.map(g => g.t)); } catch (e) { console.warn('traducción falló', e); }
       const by = translator.using;
-      list.forEach((g, k) => { g.es = out[k] || g.t; g.by = by; g.who = g.f0 > 165 ? 'F' : 'M'; });
+      list.forEach((g, k) => { g.es = out[k] || g.t; g.by = out[k] ? by : 'falta'; g.who = g.f0 > 165 ? 'F' : 'M'; });
       trDone += list.length;
     }));
     const res = await transcribe(videoFile, {
@@ -194,7 +194,7 @@ function renderTable() {
 }
 
 /* ---------- Mejorar las frases que tradujo la IA floja ---------- */
-const weak = () => segs.filter(g => g.by === 'IA en la página' || g.by == null);
+const weak = () => segs.filter(g => g.by === 'IA en la página' || g.by === 'falta' || g.by == null);
 function showFix() {
   const n = weak().length, b = $('dubFix');
   b.hidden = !n; b.textContent = '🔁 Mejorar la traducción de ' + n + ' frases (con el traductor del navegador o Groq)';
