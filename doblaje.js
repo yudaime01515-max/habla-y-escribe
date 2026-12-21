@@ -205,7 +205,6 @@ function wavBytes(samples, rate) {
 const urls = [];
 const link = (id, blob, name) => { const u = URL.createObjectURL(blob); urls.push(u); $(id).href = u; $(id).download = name; $(id).hidden = false; };
 
-let cursorLagV = 0; const cursorLag = () => cursorLagV;
 $('dubMake').onclick = async () => {
   if (!segs.length || !videoFile) return;
   const st = $('dubState2'), male = $('dubMale').value, female = $('dubFemale').value, bgv = +$('dubBg').value / 100;
@@ -219,19 +218,22 @@ $('dubMake').onclick = async () => {
   const meds = {}; for (const k in groups) { const a = groups[k].filter(Boolean).sort((x, y) => x - y); meds[k] = a.length ? a[Math.floor(a.length / 2)] : 0; }
   segs.forEach(g => g._med = meds[chars.length ? 'c' + g.spk : g.who]);
   let failed = 0, made = 0, cursor = 0;
-  const maxRate = +($('dubMaxRate') ? $('dubMaxRate').value : 30);
+  const maxRate = +($('dubMaxRate') ? $('dubMaxRate').value : 35);
+  const amb = $('dubAmb') && $('dubAmb').checked ? 0.55 : 0;
   try {
     const ff = await getFFmpeg(t => st.textContent = t);
     const path = await mountFile(ff, videoFile);
     for (let b = 0; b < nB && !stopFlag; b++) {
       const bs = b * BLOCK, be = Math.min(total, bs + BLOCK);
-      cursorLagV = Math.max(0, cursor - bs);
-      // 1) Voces de las frases que empiezan en este capítulo (3 a la vez)
+            // 1) Voces de las frases que empiezan en este capítulo (3 a la vez)
       const idx = segs.map((g, i) => i).filter(i => segs[i].a >= bs && segs[i].a < be);
-      // Velocidad pareja para todo el capítulo (no frase por frase): así la voz no se acelera de golpe.
-      const chars = idx.reduce((n, i) => n + (segs[i].es || '').length, 0);
-      const avail = Math.max(1, (idx.length ? Math.min(be, total) - Math.max(bs, segs[idx[0]].a) : 1) - cursorLag());
-      const blockRate = Math.max(0, Math.min(maxRate, Math.round((chars / 14.5 / avail - 1) * 100) + 3));
+      // Plan: cada frase busca entrar en su espacio (empieza junto con la boca); si venimos atrasados, se acelera un poco para alcanzar
+      { let cur = cursor;
+        idx.forEach((i, k) => { const g = segs[i], txt = (g.es || '').trim(); if (!txt) { g.rate = 0; return; }
+          const est = txt.length / 14.5, nextA = (i + 1 < segs.length ? segs[i + 1].a : total);
+          const lag = Math.max(0, cur - g.a), room = Math.max(0.5, nextA - g.a - lag);
+          g.rate = Math.max(0, Math.min(maxRate, Math.round((est / room - 1) * 100) + 2));
+          cur = Math.max(g.a, cur) + est / (1 + g.rate / 100) + 0.06; }); }
       let next = 0;
       const work = async () => {
         while (next < idx.length && !stopFlag) {
@@ -239,7 +241,11 @@ $('dubMake').onclick = async () => {
           if (text) {
             const voice = chars.length && chars[g.spk] ? chars[g.spk].voice : (g.who === 'F' ? female : male), fe = feel(g);
             try {
-              clips[i] = await clipFor(text, voice, Math.max(-15, Math.min(maxRate + 8, blockRate + fe.rate)), fe);
+              const slot = Math.max(0.5, (i + 1 < segs.length ? segs[i + 1].a : total) - g.a);
+              let r = Math.max(-15, Math.min(maxRate + 8, (g.rate || 0) + fe.rate));
+              let c = await clipFor(text, voice, r, fe);
+              if (c.duration > slot * 1.08 && r < maxRate) { r = Math.min(maxRate, Math.ceil((c.duration / slot) * (100 + r)) - 100 + 3); c = await clipFor(text, voice, r, fe); }
+              clips[i] = c;
             } catch (e) { failed++; if (!made && failed >= 3) throw new Error('voces'); }
           }
           made++;
@@ -254,9 +260,21 @@ $('dubMake').onclick = async () => {
       // 2) Mezcla del capítulo (incluye la cola de frases que vienen del capítulo anterior)
       st.textContent = 'Capítulo ' + (b + 1) + ' de ' + nB + ': mezclando…';
       const len = be - bs, off = new OfflineAudioContext(1, Math.ceil(len * RATE), RATE);
-      if (bgv > 0) {
+      if (bgv > 0 || amb > 0) {
         const bg = await decodeMp3(await audioPiece(ff, path, bs, len, RATE, '64k'), RATE);
-        const s = off.createBufferSource(), gn = off.createGain(); s.buffer = bg; gn.gain.value = bgv; s.connect(gn).connect(off.destination); s.start(0);
+        const s = off.createBufferSource(), gn = off.createGain(); s.buffer = bg; s.connect(gn).connect(off.destination); s.start(0);
+        if (bgv > 0) gn.gain.value = bgv;
+        else {
+          // Efectos y música originales solo cuando nadie habla (se apaga donde hay voz en inglés o en español)
+          const iv = [];
+          segs.forEach((g, i) => { if (g.b > bs && g.a < be) iv.push([g.a - 0.12 - bs, g.b + 0.12 - bs]);
+            const c = clips[i], p = g.p ?? g.a; if (c && p < be && p + c.duration > bs) iv.push([p - 0.05 - bs, p + c.duration + 0.05 - bs]); });
+          iv.sort((x, y) => x[0] - y[0]); const m = [];
+          for (const v of iv) { if (m.length && v[0] <= m[m.length - 1][1] + 0.25) m[m.length - 1][1] = Math.max(m[m.length - 1][1], v[1]); else m.push(v.slice()); }
+          const G = gn.gain; G.setValueAtTime(amb, 0);
+          for (const [a0, b0] of m) { const a1 = Math.max(0.01, a0), b1 = Math.min(len, b0); if (b1 <= a1) continue;
+            G.setValueAtTime(amb, Math.max(0, a1 - 0.08)); G.linearRampToValueAtTime(0, a1); G.setValueAtTime(0, b1); G.linearRampToValueAtTime(amb, Math.min(len, b1 + 0.15)); }
+        }
       }
       segs.forEach((g, i) => {
         const c = clips[i], p = g.p ?? g.a; if (!c || p >= be || p + c.duration <= bs) return;
