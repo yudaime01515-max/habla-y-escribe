@@ -31,7 +31,11 @@ export function clusterSpeakers(segs, T = 0.55, minDur = 3) {
   let C = G.filter((g, i) => alive[i]).map(g => g.m);
   // 3) personajes con muy poco tiempo se juntan al más parecido
   const tdur = c => c.reduce((s, i) => s + dur(i), 0);
-  let big = C.filter(c => tdur(c) >= minDur);
+  // en videos largos, un "personaje" con poquísimo tiempo casi siempre es un pedazo de otro:
+  // se exige más tiempo (≈1% del total hablado) y como máximo 16 personajes
+  const totalSpeech = C.reduce((s, c) => s + tdur(c), 0);
+  minDur = Math.max(minDur, totalSpeech * 0.01);
+  let big = C.filter(c => tdur(c) >= minDur).sort((x, y) => tdur(y) - tdur(x)).slice(0, 16);
   if (!big.length) big = C.length ? [C.flat()] : [[]];
   const avgSim = (i, c) => { if (!segs[i].emb || !c.length) return -1; let s = 0; for (const j of c) s += dot(segs[i].emb, segs[j].emb); return s / c.length; };
   const lab = new Array(n).fill(-1);
