@@ -66,7 +66,7 @@ const showName = async () => {
   b.onclick = () => {
     segs = job.segs; total = job.total; if (job.from) $('dubFrom').value = job.from;
     const oldNames = job.chars || []; chars = oldNames;
-    makeChars(); renderTable(); $('dubReview').hidden = false; b.hidden = true;
+    makeChars(); renderTable(); $('dubReview').hidden = false; b.hidden = true; showFix();
     $('dubState').textContent = '¡Listo! Abrí tu traducción guardada: ' + segs.length + ' frases. Revísalas abajo y luego crea el video doblado.';
     $('dubReview').scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -99,7 +99,8 @@ $('dubGo').onclick = async () => {
       if (stopFlag || !list.length) return;
       let out = [];
       try { out = await translator.translateMany(list.map(g => g.t)); } catch (e) { console.warn('traducción falló', e); }
-      list.forEach((g, k) => { g.es = out[k] || g.t; g.who = g.f0 > 165 ? 'F' : 'M'; });
+      const by = translator.using;
+      list.forEach((g, k) => { g.es = out[k] || g.t; g.by = by; g.who = g.f0 > 165 ? 'F' : 'M'; });
       trDone += list.length;
     }));
     const res = await transcribe(videoFile, {
@@ -118,6 +119,7 @@ $('dubGo').onclick = async () => {
     renderTable();
     $('dubReview').hidden = false;
     if (!stopFlag) saveJob();
+    showFix();
     st.textContent = (stopFlag ? 'Parado. ' : '¡Listo! ') + segs.length + ' frases traducidas (' + Math.max(1, Math.round(total / 60)) + ' min de video, traductor: ' + translator.using + '). Revísalas abajo y luego crea el video doblado.';
     $('dubReview').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
@@ -190,6 +192,34 @@ function renderTable() {
   $('dubTable').querySelectorAll('textarea').forEach(t => t.oninput = () => segs[+t.dataset.i].es = t.value);
   $('dubTable').querySelectorAll('select').forEach(s => s.onchange = () => { const g = segs[+s.dataset.w]; if (chars.length) { g.spk = +s.value; g.who = chars[g.spk].gender; } else g.who = s.value; });
 }
+
+/* ---------- Mejorar las frases que tradujo la IA floja ---------- */
+const weak = () => segs.filter(g => g.by === 'IA en la página' || g.by == null);
+function showFix() {
+  const n = weak().length, b = $('dubFix');
+  b.hidden = !n; b.textContent = '🔁 Mejorar la traducción de ' + n + ' frases (con el traductor del navegador o Groq)';
+}
+$('dubFix').onclick = async () => {
+  const list = weak(); if (!list.length) return;
+  const st = $('dubFixState'), b = $('dubFix'); b.disabled = true; stopFlag = false;
+  const translator = startTranslator($('dubFrom').value, { key: $('dubKey').value.trim(), onStatus: x => st.textContent = x });
+  let done = 0;
+  try {
+    for (let i = 0; i < list.length && !stopFlag; i += 40) {
+      const part = list.slice(i, i + 40);
+      const out = await translator.translateMany(part.map(g => g.t), { force: true, noLocal: true });
+      part.forEach((g, k) => { if (out[k]) { g.es = out[k]; g.by = translator.using; } });
+      done += part.length;
+      st.textContent = 'Mejorando… ' + done + ' de ' + list.length + ' frases (traductor: ' + translator.using + ')';
+      if (i % 400 === 0) saveJob();
+    }
+    saveJob(); renderTable();
+    st.textContent = '✔ Listo: ' + done + ' frases mejoradas. Revísalas y crea el video.';
+  } catch (e) {
+    console.warn(e); saveJob(); renderTable();
+    st.textContent = e.message === 'sin-traductor-bueno' ? '⏳ El traductor del navegador y Groq no responden ahora. Lo mejorado (' + done + ') quedó guardado; vuelve a tocar el botón en un rato.' : 'No se pudo: ' + (e.message || e);
+  } finally { b.disabled = false; showFix(); }
+};
 
 /* ---------- Paso 2: doblar por capítulos y unir ---------- */
 const sg = (n, u) => (n >= 0 ? '+' : '') + Math.round(n) + u;

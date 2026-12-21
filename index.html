@@ -352,6 +352,8 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
         <label class="t" for="dubSep" style="margin-top:8px">¿Juntó a personajes distintos o separó a uno en varios? <span class="small">Mueve y se vuelve a repartir:</span></label>
         <div style="display:flex;gap:10px;align-items:center"><span class="small">Juntar más</span><input type="range" id="dubSep" min="40" max="70" step="1" value="55" style="flex:1"><span class="small">Separar más</span></div>
       </div>
+      <button class="btn" id="dubFix" hidden style="margin-top:12px;width:100%"></button>
+      <div class="small" id="dubFixState"></div>
       <div class="small" style="margin-top:10px">Corrige lo que quieras. En cada frase puedes cambiar quién la dice.</div>
       <div class="dubwrap"><table class="dubtable" id="dubTable"></table></div>
       <div class="row"><button class="btn main" id="dubMake">🎬 2. Crear video doblado</button></div>

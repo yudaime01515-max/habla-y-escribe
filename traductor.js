@@ -5,7 +5,7 @@ const NAMES = { en: 'inglés', zh: 'chino', ja: 'japonés', ko: 'coreano', pt: '
 
 // Se llama al toque del botón (Chrome exige un clic para bajar su traductor). No espera: devuelve al instante.
 export function startTranslator(from, { key, onStatus = () => { } } = {}) {
-  let chrome = null, chromeReady = false, chromeFailed = false;
+  let chrome = null, chromeReady = false, chromeFailed = false, chromeFails = 0;
   try {
     if ('Translator' in self) {
       chrome = Translator.create({
@@ -54,19 +54,21 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
   let using = '';
   // Traduce una lista de frases con lo mejor disponible
   // Recuerda lo ya traducido (30 días): si cierras la página, no se traduce de nuevo
-  async function translateMany(texts) {
+  async function translateMany(texts, { force = false, noLocal = false } = {}) {
     if (!texts.length) return [];
     const keys = texts.map(x => from + '|' + x);
-    const got = await memGetMany('tr', keys, 30);
+    const got = force ? texts.map(() => null) : await memGetMany('tr', keys, 30);
     const miss = texts.map((x, i) => got[i] == null ? i : -1).filter(i => i >= 0);
     if (!miss.length) { using = using || 'memoria'; return got; }
-    const fresh = await translateRaw(miss.map(i => texts[i]));
+    const fresh = await translateRaw(miss.map(i => texts[i]), noLocal);
     const save = [];
-    miss.forEach((i, k) => { got[i] = fresh[k]; if (fresh[k] && fresh[k] !== texts[i]) save.push([keys[i], fresh[k]]); });
+    // lo de la IA en la página es flojo: no se guarda, para mejorarlo luego
+    const good = using !== 'IA en la página';
+    miss.forEach((i, k) => { got[i] = fresh[k]; if (good && fresh[k] && fresh[k] !== texts[i]) save.push([keys[i], fresh[k]]); });
     memPut('tr', save);
     return got;
   }
-  async function translateRaw(texts) {
+  async function translateRaw(texts, noLocal = false) {
     if (!texts.length) return [];
     if (!chromeReady && !chromeFailed && chrome) {
       // espera un poco al traductor del navegador (solo la primera vez)
@@ -78,10 +80,11 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
       try {
         // 4 frases a la vez (más rápido)
         const out = new Array(texts.length); let next = 0;
-        const one = async () => { while (next < texts.length) { const k = next++; out[k] = (await Promise.race([t.translate(texts[k]), new Promise((_, ko) => setTimeout(() => ko(new Error('lento')), 15000))])).trim(); } };
+        const one = async () => { while (next < texts.length) { const k = next++; out[k] = (await Promise.race([t.translate(texts[k]), new Promise((_, ko) => setTimeout(() => ko(new Error('lento')), 30000))])).trim(); } };
         await Promise.all([one(), one(), one(), one()]);
+        chromeFails = 0;
         return out;
-      } catch (e) { console.warn('Traductor del navegador trabado', e); chromeReady = false; chromeFailed = true; }
+      } catch (e) { console.warn('Traductor del navegador trabado', e); if (++chromeFails >= 3) { chromeReady = false; chromeFailed = true; } }
     }
     if (key) {
       try {
@@ -90,6 +93,7 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
         if (out.some(Boolean)) return out.map((x, i) => x || texts[i]);
       } catch (e) { console.warn('Groq traducción falló', e); }
     }
+    if (noLocal) throw new Error('sin-traductor-bueno');
     using = 'IA en la página';
     return local(texts);
   }
