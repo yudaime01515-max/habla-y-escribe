@@ -111,7 +111,7 @@ $('dubGo').onclick = async () => {
     });
     total = res.total;
     st.textContent = 'Terminando de traducir…';
-    const tick = setInterval(() => { st.textContent = 'Terminando de traducir… ' + trDone + ' de ' + trTotal + ' frases (traductor: ' + (translator.using || '…') + ')'; }, 1500);
+    const tick = setInterval(() => { st.textContent = 'Terminando de traducir… ' + trDone + ' de ' + trTotal + ' frases (traductor: ' + (translator.using || '…') + ')' + (translator.note ? ' · ' + translator.note : ''); }, 1500);
     try { await Promise.all(trQueue); } finally { clearInterval(tick); }
     segs = res.segs;
     if (!segs.length) { st.textContent = stopFlag ? 'Parado.' : 'No encontré voces en ese video.'; return; }

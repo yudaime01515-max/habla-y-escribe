@@ -51,7 +51,7 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
     throw new Error('groq sin respuesta');
   };
 
-  let using = '';
+  let using = '', note = '';
   // Traduce una lista de frases con lo mejor disponible
   // Recuerda lo ya traducido (30 días): si cierras la página, no se traduce de nuevo
   async function translateMany(texts, { force = false, noLocal = false } = {}) {
@@ -75,26 +75,33 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
       await Promise.race([chrome, new Promise(r => setTimeout(r, 20000))]);
     }
     if (chromeReady) {
-      // El traductor del navegador es el bueno: si se traba, espera y reintenta (no se pasa a la IA floja)
-      const t = await chrome; using = 'navegador';
-      const out = new Array(texts.length).fill(null);
+      // El traductor del navegador es el bueno. Si UNA frase lo traba, se salta solo esa;
+      // si se traba con todas (se cansó), espera y reintenta.
+      let t = await chrome; using = 'navegador';
+      // si una frase traba al traductor, se crea uno nuevo (el trabado se tira)
+      const renew = async () => { try { t.destroy && t.destroy(); } catch (e) { } try { const n = await Promise.race([Translator.create({ sourceLanguage: from, targetLanguage: 'es' }), new Promise((_, ko) => setTimeout(() => ko(new Error('x')), 15000))]); t = n; chrome = Promise.resolve(n); } catch (e) { console.warn('no se pudo renovar el traductor', e); } };
+      const out = new Array(texts.length).fill(null), tries = new Array(texts.length).fill(0);
+      const tr1 = x => Promise.race([t.translate(x.length > 600 ? x.slice(0, 600) : x), new Promise((_, ko) => setTimeout(() => ko(new Error('lento')), 20000))]);
       for (let round = 0; round < 6; round++) {
-        let next = 0, failed = false;
-        const todo = out.map((x, k) => x == null ? k : -1).filter(k => k >= 0);
-        const one = async () => {
-          while (next < todo.length && !failed) {
-            const k = todo[next++];
-            try { out[k] = (await Promise.race([t.translate(texts[k]), new Promise((_, ko) => setTimeout(() => ko(new Error('lento')), 30000))])).trim(); }
-            catch (e) { failed = true; }
-          }
-        };
+        const todo = out.map((x, k) => x == null && tries[k] < 2 ? k : -1).filter(k => k >= 0);
+        if (!todo.length) break;
+        let next = 0, okN = 0, badN = 0; const fresh = [];
+        const one = async () => { while (next < todo.length) { const k = todo[next++]; const was = tries[k]; try { out[k] = (await tr1(texts[k])).trim(); okN++; } catch (e) { tries[k]++; badN++; if (!was) fresh.push(k); } } };
         await Promise.all([one(), one(), one(), one()]);
-        if (!failed && out.every(x => x != null)) return out;
+        if (!badN) break;
+        await renew();
+        if (okN || !fresh.length) { round--; continue; }   // frases sueltas trabadas: 2 intentos y se saltan
+        // falló todo, incluso frases nuevas: el traductor se cansó → esperar y reintentar
         const wait = [5, 10, 20, 40, 60, 60][round];
-        onStatus('⏳ El traductor del navegador se cansó, sigo en ' + wait + ' s…');
-        await new Promise(z => setTimeout(z, wait * 1000));
+        note = '⏳ el traductor se cansó, sigo en ' + wait + ' s';
+        fresh.forEach(k => tries[k] = 0);
+        await new Promise(z => setTimeout(z, wait * 1000)); note = '';
       }
-      if (out.some(x => x != null) && !key) return out.map((x, k) => x ?? texts[k]);
+      const miss = out.map((x, k) => x == null ? k : -1).filter(k => k >= 0);
+      if (miss.length && key) {
+        try { const g = []; const mt = miss.map(k => texts[k]); for (let i = 0; i < mt.length; i += 40) g.push(...await groq(mt.slice(i, i + 40))); miss.forEach((k, j) => { if (g[j]) out[k] = g[j]; }); } catch (e) { console.warn('Groq no pudo', e); }
+      }
+      return out.map(x => x ?? '');                 // las que no salieron quedan vacías: el botón "Mejorar" las rehace
     }
     if (key) {
       try {
@@ -108,5 +115,5 @@ export function startTranslator(from, { key, onStatus = () => { } } = {}) {
     using = 'IA en la página';
     return local(texts);
   }
-  return { translateMany, get using() { return using; } };
+  return { translateMany, get using() { return using; }, get note() { return note; } };
 }
