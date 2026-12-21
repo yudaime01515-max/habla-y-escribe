@@ -210,6 +210,9 @@ $('dubMake').onclick = async () => {
   if (!segs.length || !videoFile) return;
   const st = $('dubState2'), male = $('dubMale').value, female = $('dubFemale').value, bgv = +$('dubBg').value / 100;
   $('dubMake').disabled = true; $('dubDl').hidden = true; $('dubVideo').hidden = true; stopFlag = false;
+  // borrar los enlaces del video anterior, para no descargar uno viejo por error
+  ['dubMp4', 'dubSrt', 'dubMp3'].forEach(id => { $(id).hidden = true; $(id).removeAttribute('href'); });
+  urls.splice(0).forEach(u => URL.revokeObjectURL(u));
   const nB = Math.ceil(total / BLOCK), clips = new Array(segs.length), aac = [];
   // volumen típico de cada personaje, para saber cuándo grita o susurra
   const groups = {}; segs.forEach(g => { const k = chars.length ? 'c' + g.spk : g.who; (groups[k] = groups[k] || []).push(g.rms || 0); });
@@ -288,12 +291,23 @@ $('dubMake').onclick = async () => {
     const onP = ({ progress }) => bar('dubBar2', 92 + Math.round(Math.min(1, progress || 0) * 8));
     ff.on('progress', onP);
     let code = await ff.exec(['-hide_banner', '-i', path, '-i', 'dub.aac', '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'copy', '-bsf:a', 'aac_adtstoasc', '-shortest', '-movflags', '+faststart', 'out.mp4']);
-    if (code !== 0) code = await ff.exec(['-hide_banner', '-i', path, '-i', 'dub.aac', '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23', '-c:a', 'copy', '-bsf:a', 'aac_adtstoasc', '-shortest', 'out.mp4']);
+    let ext = 'mp4';
+    if (code !== 0) {
+      // Videos .webm (VP9) no entran en MP4 sin recodificar: se guardan en .mkv, que acepta todo y se ve en VLC y en Mi Cine
+      await ff.deleteFile('out.mp4').catch(() => { });
+      code = await ff.exec(['-hide_banner', '-i', path, '-i', 'dub.aac', '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'copy', '-shortest', 'out.mkv']);
+      if (code === 0) ext = 'mkv';
+    }
+    if (code !== 0 && videoFile.size < 300 * 1024 ** 2) {
+      await ff.deleteFile('out.mkv').catch(() => { });
+      code = await ff.exec(['-hide_banner', '-i', path, '-i', 'dub.aac', '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23', '-c:a', 'copy', '-bsf:a', 'aac_adtstoasc', '-shortest', 'out.mp4']);
+      ext = 'mp4';
+    }
     ff.off('progress', onP);
     await ff.deleteFile('dub.aac').catch(() => { });
     if (code !== 0) throw new Error('unir');
-    const out = await ff.readFile('out.mp4'); await ff.deleteFile('out.mp4').catch(() => { });
-    link('dubMp4', new Blob([out.buffer], { type: 'video/mp4' }), base + '.mp4');
+    const out = await ff.readFile('out.' + ext); await ff.deleteFile('out.' + ext).catch(() => { });
+    link('dubMp4', new Blob([out.buffer], { type: ext === 'mkv' ? 'video/x-matroska' : 'video/mp4' }), base + '.' + ext);
     $('dubVideo').src = $('dubMp4').href; $('dubVideo').hidden = false;
     $('dubDl').hidden = false; bar('dubBar2', 100);
     st.textContent = '¡Listo! Tu video ya habla en español (' + nB + ' capítulo' + (nB > 1 ? 's unidos' : '') + ').' + (failed ? ' (' + failed + ' frases no se pudieron doblar.)' : '');
@@ -304,7 +318,7 @@ $('dubMake').onclick = async () => {
       : e.message === 'unir'
         ? 'Se creó el audio en español, pero no se pudo unir con el video. Descarga el audio y los subtítulos y únelos en CapCut.'
         : 'Algo falló: ' + (e.message || e);
-    if (e.message === 'unir') $('dubDl').hidden = false;
+    if (e.message === 'unir') { $('dubMp4').hidden = true; $('dubDl').hidden = false; }
   } finally { $('dubMake').disabled = false; setTimeout(() => $('dubBar2').hidden = true, 1200); }
 };
 
