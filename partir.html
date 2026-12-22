@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partir y unir videos - Habla y Escribe</title>
+<meta name="description" content="Corta un video pesado en partes sin perder calidad y vuelve a unirlas en un solo video. Gratis, todo pasa en tu PC.">
+<meta name="theme-color" content="#1b1430">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f3ff,#120e22);--card:light-dark(#fff,#1d1733);--ink:light-dark(#191230,#efeaff);--soft:light-dark(#625a80,#aaa2c8);--line:light-dark(#e0daf5,#2f2750);--acc:#ff5a3d;--vio:#6b4bd8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Nunito",system-ui,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 50px}
+h1{font-size:28px;margin:0;font-weight:900;line-height:1.1}
+h2{font-size:21px;margin:0 0 6px}
+header p{margin:4px 0 18px;color:var(--soft)}
+a{color:var(--vio)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
+.small{font-size:14px;color:var(--soft)}
+input[type=file]{width:100%;font:inherit;padding:12px;border-radius:12px;border:2px dashed var(--line);background:var(--bg);color:var(--ink)}
+select{font:inherit;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.btn{font:inherit;font-weight:800;border:0;border-radius:12px;padding:12px 18px;min-height:48px;cursor:pointer;background:var(--acc);color:#fff;font-size:18px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;width:0;background:var(--vio);transition:width .3s}
+.st{margin-top:10px;font-weight:700}
+.dl{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.dl a{display:block;padding:10px 14px;border-radius:12px;background:var(--line);color:var(--ink);font-weight:800;text-decoration:none}
+ol{padding-left:22px;margin:6px 0}
+footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>✂️ Partir y unir videos</h1><p>Corta un video pesado en partes <b>sin perder calidad</b> y después vuelve a juntarlas. Todo pasa en tu PC: no se sube nada a internet.</p></header>
+
+<div class="card">
+  <h2>1. Partir un video</h2>
+  <p class="small">Sirve para pasarle un video grande a Claude (que recibe hasta 400 MB por archivo), mandarlo por WhatsApp o subirlo por partes.</p>
+  <input type="file" id="fPartir" accept="video/*,.mkv">
+  <div class="row">
+    <label>Cada parte de máximo
+      <select id="tam">
+        <option value="300" selected>300 MB (para Claude)</option>
+        <option value="95">95 MB (WhatsApp)</option>
+        <option value="1000">1 GB</option>
+      </select>
+    </label>
+  </div>
+  <div class="row"><button class="btn" id="bPartir" disabled>✂️ Partir</button></div>
+  <div class="bar"><i id="barP"></i></div>
+  <div class="st" id="stP"></div>
+  <div class="dl" id="dlP"></div>
+</div>
+
+<div class="card">
+  <h2>2. Unir partes</h2>
+  <p class="small">Elige <b>todas</b> las partes a la vez (mantén Ctrl y haz clic en cada una). Se ordenan solas por el número de parte.</p>
+  <input type="file" id="fUnir" accept="video/*,.mkv" multiple>
+  <div class="small" id="lista"></div>
+  <div class="row"><button class="btn" id="bUnir" disabled>🔗 Unir</button></div>
+  <div class="bar"><i id="barU"></i></div>
+  <div class="st" id="stU"></div>
+  <div class="dl" id="dlU"></div>
+</div>
+
+<div class="card">
+  <h2>¿Cómo se usa con Claude?</h2>
+  <ol>
+    <li>Parte el video en pedazos de 300 MB y descárgalos en tu carpeta <b>Descargas</b>.</li>
+    <li>Dile a Claude qué quieres arreglar. Él toma las partes, las corrige y te las devuelve.</li>
+    <li>Vuelve aquí, elige las partes corregidas y toca <b>Unir</b>.</li>
+  </ol>
+</div>
+
+<footer><a href="./">← Volver a Habla y Escribe</a> · <a href="guias/">Guías</a> · <a href="privacidad.html">Privacidad</a></footer>
+</div>
+
+<script type="module">
+import { getFFmpeg, durationOf } from './transcribir.js';
+const $ = id => document.getElementById(id);
+const MB = 1024 * 1024;
+const bar = (id, p) => $(id).style.width = Math.max(0, Math.min(100, p)) + '%';
+const ext = n => (n.match(/\.([a-z0-9]+)$/i) || [, 'mp4'])[1].toLowerCase();
+const base = n => n.replace(/\.[^.]+$/, '') || 'video';
+let busy = false;
+
+function link(box, blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  a.textContent = '⬇️ ' + name + ' (' + Math.round(blob.size / MB) + ' MB)';
+  $(box).appendChild(a);
+  a.click(); // se descarga sola
+}
+async function mount(ff, dir, files) {
+  try { await ff.unmount(dir); } catch (e) { }
+  await ff.createDir(dir).catch(() => { });
+  await ff.mount('WORKERFS', { files }, dir);
+}
+
+/* ---------- Partir ---------- */
+$('fPartir').onchange = () => { $('bPartir').disabled = !$('fPartir').files[0] || busy; };
+$('bPartir').onclick = async () => {
+  const f = $('fPartir').files[0]; if (!f || busy) return;
+  busy = true; $('bPartir').disabled = true; $('dlP').innerHTML = ''; bar('barP', 0);
+  const st = $('stP');
+  try {
+    const ff = await getFFmpeg(t => st.textContent = t);
+    const e = ext(f.name), b = base(f.name);
+    await mount(ff, '/p', [f]);
+    const path = '/p/' + f.name;
+    const dur = await durationOf(ff, path);
+    if (!dur) throw new Error('No pude leer la duración del video.');
+    const lim = +$('tam').value * MB;
+    if (f.size <= lim) { st.textContent = 'Tu video ya pesa menos que eso: no hace falta partirlo. 🙂'; return; }
+    // un poco menos del límite, porque las partes no salen exactas (se corta donde empieza una imagen completa)
+    const n = Math.ceil(f.size / (lim * 0.85));
+    const seg = dur / n;
+    const fmt = s => { s = Math.round(s); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+    for (let i = 0; i < n; i++) {
+      const a = i * seg;
+      st.textContent = `Cortando la parte ${i + 1} de ${n}…`;
+      const out = `parte${i + 1}.${e}`;
+      const args = ['-hide_banner', '-ss', String(a), '-i', path];
+      if (i < n - 1) args.push('-t', String(seg));
+      args.push('-map', '0', '-c', 'copy', '-avoid_negative_ts', 'make_zero');
+      if (e === 'mp4' || e === 'mov' || e === 'm4v') args.push('-movflags', '+faststart');
+      args.push(out);
+      const code = await ff.exec(args);
+      if (code !== 0) throw new Error('No se pudo cortar la parte ' + (i + 1));
+      const data = await ff.readFile(out); await ff.deleteFile(out).catch(() => { });
+      const name = `${b} - parte ${i + 1} de ${n} (${fmt(a)}).${e}`;
+      link('dlP', new Blob([data.buffer], { type: f.type || 'video/mp4' }), name);
+      bar('barP', (i + 1) / n * 100);
+    }
+    st.textContent = `✅ Listo: ${n} partes. Se guardaron en tu carpeta Descargas.`;
+  } catch (err) {
+    console.error(err); st.textContent = '❌ ' + (err.message || 'Algo falló. Prueba otra vez.');
+  } finally { busy = false; $('bPartir').disabled = !$('fPartir').files[0]; }
+};
+
+/* ---------- Unir ---------- */
+const num = n => { const m = n.match(/parte\s*(\d+)/i) || n.match(/(\d+)(?!.*\d)/); return m ? +m[1] : 0; };
+function sorted() { return [...$('fUnir').files].sort((x, y) => num(x.name) - num(y.name) || x.name.localeCompare(y.name, 'es', { numeric: true })); }
+$('fUnir').onchange = () => {
+  const fs = sorted();
+  $('lista').innerHTML = fs.length ? 'Orden: ' + fs.map((f, i) => (i + 1) + '. ' + f.name).join('<br>') : '';
+  $('bUnir').disabled = fs.length < 2 || busy;
+};
+$('bUnir').onclick = async () => {
+  const fs = sorted(); if (fs.length < 2 || busy) return;
+  busy = true; $('bUnir').disabled = true; $('dlU').innerHTML = ''; bar('barU', 0);
+  const st = $('stU');
+  try {
+    const total = fs.reduce((s, f) => s + f.size, 0);
+    if (total > 1.8 * 1024 * MB) throw new Error('Juntas pesan más de 1,8 GB y el navegador no aguanta tanto. Únelas en CapCut o pídele a Claude otra forma.');
+    const ff = await getFFmpeg(t => st.textContent = t);
+    // nombres simples para que ffmpeg no se confunda con espacios o tildes
+    const files = fs.map((f, i) => new File([f], `p${String(i).padStart(3, '0')}.${ext(f.name)}`));
+    await mount(ff, '/u', files);
+    await ff.writeFile('lista.txt', files.map(f => `file '/u/${f.name}'`).join('\n'));
+    const e = ext(fs[0].name);
+    const b = base(fs[0].name).replace(/\s*-\s*parte\s*\d+.*$/i, '') || 'video';
+    const out = 'unido.' + e;
+    st.textContent = 'Uniendo las partes…';
+    const onP = ({ progress }) => bar('barU', Math.round(Math.min(1, progress || 0) * 100));
+    ff.on('progress', onP);
+    const args = ['-hide_banner', '-f', 'concat', '-safe', '0', '-i', 'lista.txt', '-map', '0', '-c', 'copy'];
+    if (e === 'mp4' || e === 'mov' || e === 'm4v') args.push('-movflags', '+faststart');
+    args.push(out);
+    const code = await ff.exec(args);
+    ff.off('progress', onP);
+    await ff.deleteFile('lista.txt').catch(() => { });
+    try { await ff.unmount('/u'); } catch (e) { }
+    if (code !== 0) throw new Error('No se pudieron unir. Revisa que todas las partes sean del mismo video.');
+    const data = await ff.readFile(out); await ff.deleteFile(out).catch(() => { });
+    link('dlU', new Blob([data.buffer], { type: fs[0].type || 'video/mp4' }), `${b} - completo.${e}`);
+    bar('barU', 100);
+    st.textContent = '✅ Listo: el video completo se guardó en tu carpeta Descargas.';
+  } catch (err) {
+    console.error(err); st.textContent = '❌ ' + (err.message || 'Algo falló. Prueba otra vez.');
+  } finally { busy = false; $('bUnir').disabled = $('fUnir').files.length < 2; }
+};
+</script>
+</body>
+</html>
