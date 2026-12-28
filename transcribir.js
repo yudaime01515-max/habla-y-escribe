@@ -105,6 +105,61 @@ async function groqPiece(bytes, key, langCode, onWait, maxWait = Infinity) {
   throw new Error('Groq no respondió');
 }
 
+/* ---------- Motores alternativos de transcripción en la nube ---------- */
+const CLOUD_NAMES = {cloudflare:'Cloudflare', deepgram:'Deepgram', assemblyai:'AssemblyAI'};
+function timedRows(rows, len, scale=1) {
+  return (rows||[]).map(s=>({a:Number(s.start)*scale,b:Math.min(Number(s.end)*scale,len),t:String(s.text??s.transcript??'').trim()}))
+    .filter(s=>s.t&&Number.isFinite(s.a)&&Number.isFinite(s.b)&&s.a>=0&&s.b>s.a).sort((a,b)=>a.a-b.a);
+}
+function timedWords(words,len,scale=1) {
+  const out=[]; let group=[];
+  const flush=()=>{if(group.length){out.push({start:group[0].start,end:group[group.length-1].end,text:group.map(w=>w.punctuated_word||w.text||w.word||'').join(' ')});group=[];}};
+  for(const w of words||[]){if(!Number.isFinite(w.start)||!Number.isFinite(w.end))continue;
+    if(group.length&&((w.start-group[group.length-1].end)*scale>.85||(w.end-group[0].start)*scale>8))flush();
+    group.push(w);if(/[.!?。！？]$/.test(w.punctuated_word||w.text||w.word||''))flush();
+  }flush();return timedRows(out,len,scale);
+}
+async function cloudJSON(url, init, name) {
+  let response;
+  try{response=await fetch(url,{...init,signal:AbortSignal.timeout(150000)});}catch(e){throw Object.assign(new Error(name+': conexión no disponible o bloqueada por el navegador'),{retryLocal:true});}
+  if(!response.ok){const msg=name+': HTTP '+response.status;
+    throw Object.assign(new Error(msg),{retryLocal:![400,401,403].includes(response.status)});}
+  return response.json();
+}
+function checkedSegments(rows,text,name){if(!rows.length&&String(text||'').trim())throw new Error(name+': no devolvió marcas de tiempo válidas.');return rows;}
+function base64Audio(bytes){let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);}
+function vttRows(vtt,len){const time=s=>s.split(':').reduce((v,n)=>v*60+Number(n.replace(',','.')),0);
+  const out=[];for(const m of String(vtt||'').matchAll(/([\d:.]+)\s*-->\s*([\d:.]+)[^\n]*\n([^\n]+(?:\n(?!\s*\n|\d+\s*-->)[^\n]+)*)/g)){out.push({start:time(m[1]),end:time(m[2]),text:m[3].trim()});}return timedRows(out,len);}
+async function cloudPiece(bytes,len,opts,stop,onStatus) {
+  const name=CLOUD_NAMES[opts.engine],key=opts.key,lang=opts.langCode;
+  if(opts.engine==='cloudflare'){
+    const url='https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(opts.account)+'/ai/run/@cf/openai/whisper-large-v3-turbo';
+    const j=await cloudJSON(url,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({audio:base64Audio(bytes),task:'transcribe',...(lang?{language:lang}:{})})},name);
+    if(j.success===false)throw Object.assign(new Error(name+': solicitud rechazada'),{retryLocal:true});
+    const r=j.result||j;let rows=timedRows(r.segments,len);if(!rows.length&&r.vtt)rows=vttRows(r.vtt,len);return checkedSegments(rows,r.text,name);
+  }
+  if(opts.engine==='deepgram'){
+    const q=new URLSearchParams({model:'nova-3',smart_format:'true',utterances:'true',...(lang?{language:lang}:{detect_language:'true'})});
+    const j=await cloudJSON('https://api.deepgram.com/v1/listen?'+q,{method:'POST',headers:{Authorization:'Token '+key,'Content-Type':'audio/mpeg'},body:new Blob([bytes],{type:'audio/mpeg'})},name);
+    const r=j.results||{},alt=r.channels?.[0]?.alternatives?.[0]||{};let rows=timedRows(r.utterances,len);if(!rows.length)rows=timedWords(alt.words,len);return checkedSegments(rows,alt.transcript,name);
+  }
+  if(opts.engine==='assemblyai'){
+    const h={authorization:key};
+    const up=await cloudJSON('https://api.assemblyai.com/v2/upload',{method:'POST',headers:{...h,'Content-Type':'application/octet-stream'},body:new Blob([bytes],{type:'audio/mpeg'})},name);
+    if(!up.upload_url)throw new Error(name+': no devolvió la URL del audio.');
+    const j=await cloudJSON('https://api.assemblyai.com/v2/transcript',{method:'POST',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify({audio_url:up.upload_url,speech_models:['universal-2'],...(lang?{language_code:lang}:{language_detection:true}),punctuate:true,format_text:true})},name);
+    if(!/^[a-zA-Z0-9_-]+$/.test(j.id||''))throw new Error(name+': identificador de trabajo inválido.');
+    const deadline=Date.now()+180000;
+    while(!stop()&&Date.now()<deadline){await sleep(2500);if(stop())return [];
+      const r=await cloudJSON('https://api.assemblyai.com/v2/transcript/'+encodeURIComponent(j.id),{headers:h},name);
+      if(r.status==='completed')return checkedSegments(timedWords(r.words,len,.001),r.text,name);
+      if(r.status==='error')throw Object.assign(new Error(name+': error en transcripción'),{retryLocal:true});
+    }
+    if(stop())return [];throw Object.assign(new Error(name+': tiempo de espera agotado'),{retryLocal:true});
+  }
+  throw new Error('Motor no disponible');
+}
+
 /* ---------- Motor 💻 Local: Whisper en un trabajador aparte ---------- */
 // Fila de espera: cada trabajador hace una cosa a la vez, pero mientras uno reconoce
 // a los personajes del capítulo 1, el otro ya escucha el capítulo 2 (como una cadena de montaje).
@@ -187,17 +242,18 @@ export async function transcribe(file, opts) {
   const path = await mountFile(ff, file);
   const total = await durationOf(ff, path);
   if (!total) throw new Error('No pude leer la duración. Prueba con un MP4 o MP3.');
-  const n = Math.ceil(total / CHUNK), all = [], t0 = Date.now();
+  const chunk = opts.engine==='cloudflare'?60:CHUNK;
+  const n = Math.ceil(total / chunk), all = [], t0 = Date.now();
   const fmtLeft = s => s < 60 ? Math.ceil(s) + ' s' : Math.ceil(s / 60) + ' min';
   cachePurge();
   const doPiece = async i => {
-    const ck = [file.name, file.size, file.lastModified, opts.speakers ? 1 : 0, opts.langCode || '', i].join('|');
+    const ck = [file.name, file.size, file.lastModified, opts.speakers ? 1 : 0, opts.langCode || '', i, ...(CLOUD_NAMES[opts.engine]?[opts.engine,chunk]:[])].join('|');
     const hit = await cacheGet(ck);
     if (hit) { st('Capítulo ' + (i + 1) + ' de ' + n + ': ya lo había escuchado ✔', null); return hit; }
-    const start = i * CHUNK, len = Math.min(CHUNK, total - start);
+    const start = i * chunk, len = Math.min(chunk, total - start);
     const bytes = await audioPiece(ff, path, start, len);
     const pcm = (await decodeMp3(bytes, 16000)).getChannelData(0);
-    let segs;
+    let segs, usedLocal=false;
     if (opts.engine === 'groq') {
       try {
         segs = (await groqPiece(bytes, opts.key, opts.langCode, w => st('⏳ Groq pide una pausa corta. Sigo en ' + fmtLeft(w) + '…', null), 90))
@@ -209,8 +265,17 @@ export async function transcribe(file, opts) {
         segs = null;
       }
     }
+    if (CLOUD_NAMES[opts.engine]) {
+      try {
+        st(CLOUD_NAMES[opts.engine]+': escuchando capítulo '+(i+1)+' de '+n+' en la nube…',null);
+        if(opts.engine==='cloudflare'&&start+len>210*60)throw Object.assign(new Error('Cloudflare: límite prudente de 210 min por trabajo'),{retryLocal:true});
+        segs=await cloudPiece(bytes,len,opts,stop,st);
+      }catch(e){if(!e.retryLocal)throw e;st(e.message+'. Continúa en tu PC como respaldo…',null);segs=null;}
+    }
+    if (stop()) return [];
     if (!segs) {
-      const model = opts.engine === 'groq' ? LOCAL_RESPALDO : opts.model;
+      usedLocal=true;
+      const model = opts.engine === 'groq'||CLOUD_NAMES[opts.engine] ? LOCAL_RESPALDO : opts.model;
       segs = await localPiece(pcm, model, opts.language, (l, t, dev) => st('Bajando el reconocimiento de voz' + (dev === 'webgpu' ? ' (con tu tarjeta de video)' : '') + ': ' + (l / 1048576).toFixed(0) + ' de ' + (t / 1048576).toFixed(0) + ' MB (solo la primera vez)', Math.round(l * 100 / t)),
         (d, t, dev) => st('Escuchando el video… capítulo ' + (i + 1) + ' de ' + n + ' (' + Math.round(d * 100 / t) + '% de este capítulo' + (dev === 'webgpu' ? ', con tu tarjeta de video' : ', con el procesador: más lento') + ')', Math.round((i + d / t) * 100 / n)));
     }
@@ -223,7 +288,7 @@ export async function transcribe(file, opts) {
       } catch (e) { console.warn('Sin personajes', e); }
     }
     segs.forEach(s => { s.a += start; s.b = Math.min(s.b + start, total); });
-    if (!stop()) cachePut(ck, segs);
+    if (!stop()&&!(CLOUD_NAMES[opts.engine]&&usedLocal)) cachePut(ck, segs);
     return segs;
   };
   // 2 capítulos a la vez: con Groq en paralelo; en tu PC como cadena de montaje (escuchar / personajes).
