@@ -12,14 +12,21 @@ const RATE = 24000, BLOCK = 600;
 let segs = [], total = 0, videoFile = null, stopFlag = false, chars = [], allVoices = [];
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
 
-/* ---------- Motor: ⚡ Turbo (Groq) o 💻 en tu PC ---------- */
+/* ---------- Motor: Turbo en la nube o en tu PC ---------- */
+const ALT_DUB={cloudflare:['Cloudflare','https://dash.cloudflare.com/','Workers AI: cuota diaria gratuita compartida. Introduce un token con permiso Workers AI y tu Account ID.'],deepgram:['Deepgram','https://console.deepgram.com/','El plan de prueba tiene crédito inicial; verifica el saldo antes de procesar.'],assemblyai:['AssemblyAI','https://www.assemblyai.com/dashboard/','El plan de prueba tiene crédito inicial; verifica el saldo antes de procesar.']};
+const altKeys={};
 export function wireEngine(selId, boxId, keyId) {
   const sel = $(selId), box = $(boxId), key = $(keyId);
   key.value = store.get('hye-groq', '');
-  sel.value = store.get('hye-engine', key.value ? 'groq' : 'Xenova/whisper-base');
+  sel.value = store.get(selId==='dubModel'?'hye-dub-engine-v2':'hye-engine', store.get('hye-engine',key.value ? 'groq' : 'Xenova/whisper-base'));
   if (!sel.value) sel.value = 'Xenova/whisper-base';
-  const upd = () => { box.hidden = sel.value !== 'groq'; store.set('hye-engine', sel.value); };
-  sel.addEventListener('change', () => { upd(); document.querySelectorAll('.engineSel').forEach(s => { if (s !== sel) { s.value = sel.value; s.dispatchEvent(new Event('sync')); } }); });
+  const isDub=selId==='dubModel'; let prior='';
+  const upd = () => { box.hidden = sel.value !== 'groq';
+    if(isDub){const alt=ALT_DUB[sel.value]; $('dubAltBox').hidden=!alt;store.set('hye-dub-engine-v2',sel.value);
+      if(alt){if(prior!==sel.value){$('dubAltKey').value=altKeys[sel.value]||'';prior=sel.value;}$('dubAltLabel').textContent='Clave API de '+alt[0];$('dubAccountBox').hidden=sel.value!=='cloudflare';$('dubAltHelp').replaceChildren(document.createTextNode(alt[2]+' '));const a=document.createElement('a');a.href=alt[1];a.target='_blank';a.rel='noopener';a.textContent='Panel oficial de '+alt[0];$('dubAltHelp').append(a);}
+    }if(!ALT_DUB[sel.value])store.set('hye-engine',sel.value); };
+  sel.addEventListener('change', () => { upd(); if(!ALT_DUB[sel.value])document.querySelectorAll('.engineSel').forEach(s => { if (s !== sel && !(s.id==='dubModel'&&ALT_DUB[s.value])) { s.value = sel.value; s.dispatchEvent(new Event('sync')); } }); });
+  if(isDub)$('dubAltKey').addEventListener('input',()=>{if(ALT_DUB[sel.value])altKeys[sel.value]=$('dubAltKey').value.trim();});
   sel.addEventListener('sync', upd);
   key.addEventListener('input', () => { store.set('hye-groq', key.value.trim()); document.querySelectorAll('.groqKey').forEach(k => { if (k !== key) k.value = key.value; }); });
   upd();
@@ -27,6 +34,7 @@ export function wireEngine(selId, boxId, keyId) {
 export function engineOpts(selId, keyId) {
   const v = $(selId).value, key = $(keyId).value.trim();
   if (v === 'groq') { if (!key) throw new Error('falta-clave'); return { engine: 'groq', key }; }
+  if(selId==='dubModel'&&ALT_DUB[v]){const altKey=$('dubAltKey').value.trim(),account=$('dubAccount').value.trim();if(!altKey)throw new Error('Pega la clave de '+ALT_DUB[v][0]);if(v==='cloudflare'&&!/^[a-f0-9]{32}$/i.test(account))throw new Error('Introduce el Account ID válido de Cloudflare');return {engine:v,key:altKey,account};}
   return { engine: 'local', model: v };
 }
 wireEngine('dubModel', 'dubKeyBox', 'dubKey');
@@ -97,7 +105,7 @@ $('dubGo').onclick = async () => {
   if (!videoFile) { toast('Primero elige un video'); return; }
   const from = $('dubFrom').value, st = $('dubState');
   let eng;
-  try { eng = engineOpts('dubModel', 'dubKey'); } catch (e) { st.textContent = '⚡ Para el modo Turbo pega tu clave gratis de Groq (debajo de "Velocidad").'; $('dubKey').focus(); return; }
+  try { eng = engineOpts('dubModel', 'dubKey'); } catch (e) { st.textContent = e.message==='falta-clave'?'⚡ Pega tu clave de Groq.':e.message; (ALT_DUB[$('dubModel').value]?$('dubAltKey'):$('dubKey')).focus(); return; }
   stopFlag = false; $('dubGo').disabled = true; $('dubStop').hidden = false; $('dubReview').hidden = true;
   keepAwake(true);
   // El traductor se prepara al toque del botón (sin esperar: mientras tanto ya empieza a escuchar)

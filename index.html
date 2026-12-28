@@ -323,13 +323,20 @@ footer{text-align:center;color:var(--soft);font-size:14px;margin-top:24px}
           <option value="id">Indonesio</option><option value="vi">Vietnamita</option><option value="th">Tailandés</option><option value="nl">Neerlandés</option>
         </select></div>
       <div><label class="t" for="dubModel">Velocidad</label>
-        <select id="dubModel" class="engineSel"><option value="groq">⚡ Turbo en la nube (gratis con clave) · 1 hora en 1-2 min</option><option value="Xenova/whisper-base">💻 En tu PC · rápido (gratis, baja unos 200 MB la primera vez)</option><option value="Xenova/whisper-small">💻 En tu PC · más exacto (unos 500 MB, más lento)</option></select></div>
+        <select id="dubModel" class="engineSel"><option value="groq">⚡ Turbo Groq · cuota gratis</option><option value="cloudflare">⚡ Turbo Cloudflare · cuota diaria gratis</option><option value="deepgram">⚡ Turbo Deepgram · crédito inicial</option><option value="assemblyai">⚡ Turbo AssemblyAI · crédito inicial</option><option value="Xenova/whisper-base">💻 En tu PC · rápido (gratis, baja unos 200 MB la primera vez)</option><option value="Xenova/whisper-small">💻 En tu PC · más exacto (unos 500 MB, más lento)</option></select></div>
     </div>
     <div class="key" id="dubKeyBox" hidden style="margin-top:10px;padding:12px;border-radius:12px;background:#5b8cff14;border:1px solid #5b8cff66">
         <label class="t" for="dubKey">⚡ Tu clave gratis de Groq</label>
         <input type="password" id="dubKey" class="groqKey" autocomplete="off" placeholder="gsk_..." style="width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:#0b1020;color:var(--ink);min-height:44px">
         <div class="small" style="margin-top:6px">Sácala gratis y sin tarjeta en <a href="https://console.groq.com/keys" target="_blank" rel="noopener" style="color:#9bb6ff">console.groq.com/keys</a> (entra con tu Google → "Create API Key" → copia y pega aquí). Se guarda solo en este navegador. En modo Turbo el audio se envía a Groq para escucharlo; el límite gratis de Groq es de unas 2 horas de audio por día (lo demás lo escucha tu PC, más lento).</div>
       </div>
+<div class="key" id="dubAltBox" hidden style="margin-top:10px;padding:12px;border-radius:12px;background:#5b8cff14;border:1px solid #5b8cff66">
+ <label class="t" for="dubAltKey" id="dubAltLabel">Clave del motor</label>
+ <input type="password" id="dubAltKey" autocomplete="off" style="width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:#0b1020;color:var(--ink);min-height:44px">
+ <div id="dubAccountBox" hidden><label class="t" for="dubAccount">Account ID de Cloudflare</label><input id="dubAccount" autocomplete="off" style="width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:#0b1020;color:var(--ink)"></div>
+ <div id="dubAltHelp" class="small" style="margin-top:6px"></div>
+ <div class="small">La clave nueva permanece en esta sesión. El audio se envía únicamente al motor elegido. Usa el plan gratuito de la plataforma; no se puede verificar su saldo desde aquí. Si se agota la cuota o falla la conexión, se usa tu PC como respaldo. Velocidad real depende del servicio.</div>
+ </div>
     <div class="step" style="margin-top:18px"><em>2</em>Elige las voces en español</div>
     <div class="grid">
       <div style="grid-column:1/-1"><label style="display:flex;gap:10px;align-items:center;font-weight:800;cursor:pointer"><input type="checkbox" id="dubChars" checked style="width:22px;height:22px;accent-color:var(--violet)"> 🎭 Una voz distinta para cada personaje (como en las apps de microdramas)</label>
